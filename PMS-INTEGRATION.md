@@ -1,0 +1,43 @@
+# PMS 營運整合
+
+兩個版本皆在側邊欄新增「PMS 營運」，下分外送訂單、銷售報表、產品管理三個頁面。首頁也提供功能入口。原有員工體檢與優惠券頁面保留。
+
+## 原始碼位置
+
+- Supabase 登入版：此目錄的 `index.html`、`dashboard.js`、`pms/`。
+- Azure 登入版：`azure-test/index.html`、`azure-test/dashboard.js`、`azure-test/pms/`。
+- 共用 API：`../azure-migration/azure-backend/`。Azure 僅執行 API，資料庫全部使用原有 Supabase。
+- 既有本機鏡像同步至 `kfc_web/`、`azure-migration/` 及 `azure-migration/azure-preview/`。
+
+看板從 `pms_data` 匯入，來源資料夾不修改。`scripts/import-pms.py` 可重新匯入看板及同步兩個版本；需 Python 3。共用介面與登入橋接維護於 `pms/host.js` 與 `pms/bridge.mjs`。
+
+## 設定操作
+
+登入後開啟銷售報表或產品管理，會先還原該帳號的雲端設定。修改後按頁面頂端的「儲存設定」，成功後顯示「設定已儲存至帳號」。未儲存離開會提示；儲存失敗保留本次變更供重試。載入設定失敗時提供重新載入，避免用空設定覆蓋帳號資料。
+
+- 銷售報表：所選門市（包括全數移除）、比較指標、趨勢圖指標、自動更新間隔。
+- 產品管理：所選門市、報表期間、自動更新間隔、各門市手動產品開關與時間卡顯示設定。
+
+設定不依賴瀏覽器 localStorage，不會自動匯入舊瀏覽器的設定，以免混用帳號。歷史營運資料及產品來源狀態仍由 PMS API 提供；手動開關只控制看板顯示，不修改 PMS 來源。
+
+共用 API 分別驗證兩種登入：Supabase token 只送往固定專案的 Auth `/user` 驗證，拒絕匿名帳號；Azure token 沿用既有管理員 allowlist 與 scope 驗證。Supabase 設定依已驗證使用者 ID 隔離。Azure 設定以伺服器端既有 owner 與已驗證管理員 `oid` 分開儲存；兩種登入身分分開保存，沒有自動跨身分合併。儲存以設定 key 更新，不會覆蓋另一頁未修改的設定。同一 key 由多個裝置同時儲存時，以最後成功儲存者為準。
+
+## 雲端啟用順序
+
+部署使用既有 Supabase 專案及 Azure Functions，不建立 Azure 資料庫。啟用順序如下：
+
+1. 在既有 Supabase 專案執行 `pms-settings.sql`，新增 `public.pms_settings`。SQL 不修改員工資料；已包含 RLS 及 authenticated 權限。
+2. 部署共用 Azure API，包含 `src/pms.mjs`、`src/pms-auth.js`、`src/pms-stores.json`、`src/index.js`、`src/supabase-employees.js`。兩版前端皆呼叫此 API；不需另外部署 Supabase Edge Function。`supabase/functions/pms/` 保留為可選的獨立服務原始碼，目前前端未使用。
+3. 沿用既有 Key Vault 連線、資料庫 CA 與管理員 allowlist，啟用 `AzureWebJobs.pms.Disabled=false`。目前既有資料庫帳號會繞過 RLS，API 對每項設定操作都以驗證後 owner 與 profile 限制。若日後改用非 bypassrls 的專用帳號，需另設最小權限政策，不可停用 RLS。設定表的 RLS 繼續保護 Supabase Data API 直接存取。
+4. 發布靜態前端根目錄與 `azure-test/`（含各自完整 `pms/`）。Azure 的既有 CORS 必須涵蓋網站來源並允許 PUT。
+5. 分別用兩版實際帳號驗證三頁查詢、儲存、重新登入、另一台電腦還原、不同帳號隔離及登出後拒絕查詢。
+
+## 本機驗證
+
+```text
+node --test scripts/pms.test.mjs scripts/pms-auth.test.mjs scripts/pms-storage.test.mjs
+node --test ../azure-migration/azure-backend/test/*.test.js
+node scripts/preview-pms.mjs
+```
+
+預覽網址 `http://127.0.0.1:4180/index.html` 與 `/azure-test/index.html`。預覽替換登入並使用展示資料，設定僅存在預覽程序記憶體，兩版各用獨立測試帳號；不會連線或修改真實雲端帳號。不要把預覽伺服器用於正式服務。

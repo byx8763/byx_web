@@ -1,7 +1,9 @@
 function showPage(page) {
+  if (!window.PMSHost.canLeave(page)) return;
+  window.PMSHost.showPage(page);
   $('homePage').hidden = page !== 'home'; $('dashboard').hidden = page !== 'health'; $('couponPage').hidden = page !== 'coupons';
-  $('pageTitle').textContent = ({home:'主畫面',health:'員工體檢管理',coupons:'優惠券查詢'})[page];
-  $('pageSubtitle').textContent = ({home:'掌握重要提醒與常用功能',health:'掌握員工資料與體檢期限',coupons:'搜尋優惠券與餐點內容'})[page];
+  $('pageTitle').textContent = ({home:'主畫面',health:'員工體檢管理',coupons:'優惠券查詢',delivery:'外送訂單',sales:'銷售報表',product:'產品管理'})[page];
+  $('pageSubtitle').textContent = ({home:'掌握重要提醒與常用功能',health:'掌握員工資料與體檢期限',coupons:'搜尋優惠券與餐點內容',delivery:'Foodpanda / UberEats 外送訂單',sales:'TC Sales 報表與多店比較',product:'預估下量、執行報表與產品設定'})[page];
   document.querySelectorAll('[data-page]').forEach(b => { b.classList.toggle('active', b.dataset.page === page); if (b.dataset.page === page) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   if (page === 'home') renderHome();
   if (page === 'coupons' && !couponLoaded) { couponLoaded = true; refreshCoupons(); }

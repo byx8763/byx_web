@@ -9,7 +9,9 @@
 - 共用 API：`../azure-migration/azure-backend/`。Azure 僅執行 API，資料庫全部使用原有 Supabase。
 - 既有本機鏡像同步至 `kfc_web/`、`azure-migration/` 及 `azure-migration/azure-preview/`。
 
-看板從 `pms_data` 匯入，來源資料夾不修改。`scripts/import-pms.py` 可重新匯入看板及同步兩個版本；需 Python 3。共用介面與登入橋接維護於 `pms/host.js` 與 `pms/bridge.mjs`。
+看板從 `pms_data` 匯入，來源資料夾不修改。`scripts/import-pms.py` 搭配 `scripts/pms_native.py` 可重新匯入及同步兩個版本；需 Python 3。共用導覽與登入維護於 `pms/host.js`，每頁設定及生命週期維護於 `pms/runtime.mjs`。
+
+三個功能直接掛載為主網站同一份 document 內的原生元件，不使用 iframe、object 或另一個頁面的嵌入。版面共用主頁捲動；元件的 Shadow DOM 只隔離樣式與元素 ID。每次切頁會取消原頁計時器、停止舊查詢結果套用並關閉對話框。各頁以 mount(ctx) 初始化，沒有修改全域 fetch、沒有 parent-window 溝通。
 
 ## 設定操作
 

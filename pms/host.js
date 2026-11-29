@@ -10,8 +10,11 @@
   document.querySelector('#sidebar nav').append(group);
   const shortcuts = document.querySelector('.shortcut-grid');
   if(shortcuts) shortcuts.insertAdjacentHTML('beforeend',Object.entries(pages).map(([key,[title,description]])=>`<button class="shortcut" data-go="${key}"><strong>${title}</strong><span>${description}</span></button>`).join(''));
-  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css',document.currentScript.src).href; document.head.append(style);
+  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=direct1',document.currentScript.src).href; document.head.append(style);
   const base = new URL('.',document.currentScript.src);
+  let activeContext=null,viewGeneration=0;
+  const dispose=()=>{viewGeneration++;activeContext?.dispose();activeContext=null;section.replaceChildren();};
+  window.addEventListener('beforeunload',event=>{if(activeContext?.hasUnsaved()){event.preventDefault();event.returnValue='';}});
   window.PMSHost = {
     async request(path, options={}) {
       if(!/^\/pms\/(stores|orders|sales|status|forecast|rates|cooking|settings)(\?|$)/.test(path)) throw Error('無效的 PMS 請求');
@@ -28,16 +31,22 @@
       if(current!==generation||!data) throw Error('登入狀態已變更，請重新開啟看板');
       return data;
     },
-    showPage(page) {
+    async showPage(page) {
       section.hidden=!pages[page];
-      // Unmount on navigation so hidden dashboards cannot keep refreshing or saving.
-      if(!pages[page]) {section.replaceChildren(); return;}
-      if(section.dataset.page!==page||!section.firstChild){
-        section.dataset.page=page;
-        const frame=document.createElement('iframe');frame.title=pages[page][0];frame.className='pms-frame';frame.src=new URL(pages[page][2]+'/index.html',base).href;section.replaceChildren(frame);
-      }
+      if(!pages[page]) {dispose();delete section.dataset.page;return;}
+      if(section.dataset.page===page&&section.firstChild)return;
+      dispose();section.dataset.page=page;const current=viewGeneration;
+      const loading=document.createElement('p');loading.setAttribute('role','status');loading.textContent='正在載入'+pages[page][0]+'…';section.append(loading);
+      try{
+        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=direct1',base)),import(new URL(pages[page][2]+'/view.mjs?v=direct1',base))]);
+        if(current!==viewGeneration)return;
+        const element=document.createElement('div');element.className='pms-view';
+        // Native same-document components isolate styles and IDs without a nested document.
+        const root=element.attachShadow({mode:'open'});section.replaceChildren(element);activeContext=createContext(root,window.PMSHost);
+        await view.mount(activeContext);
+      }catch(error){if(current!==viewGeneration)return;activeContext?.dispose();activeContext=null;section.replaceChildren();const message=document.createElement('p');message.setAttribute('role','alert');message.textContent='無法載入看板：'+error.message;const retry=document.createElement('button');retry.textContent='重試';retry.onclick=()=>{delete section.dataset.page;window.PMSHost.showPage(page);};section.append(message,retry);}
     },
-    canLeave(page){if(page&&page===section.dataset.page)return true;const frame=section.querySelector('iframe');return !frame?.contentWindow.PMSSettings?.hasUnsaved()||confirm('有尚未儲存至帳號的設定，確定離開此頁面？');},
-    reset(){generation++;section.replaceChildren();section.hidden=true;delete section.dataset.page;}
+    canLeave(page){if(page&&page===section.dataset.page)return true;return !activeContext?.hasUnsaved()||confirm('有尚未儲存至帳號的設定，確定離開此頁面？');},
+    reset(){generation++;dispose();section.hidden=true;delete section.dataset.page;}
   };
 })();

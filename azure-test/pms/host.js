@@ -1,16 +1,17 @@
 /* The dashboards borrow the signed-in host's API; credentials stay in this window. */
 (() => {
   const pages = {delivery:['外送訂單','Foodpanda / UberEats 外送訂單','delivery-orders'],sales:['銷售報表','TC Sales 報表與多店比較','sales-dashboard'],product:['產品管理','預估下量、執行報表與產品設定','product-dashboard']};
+  const icons={delivery:'▤',sales:'▥',product:'◇'};
   let generation = 0;
   const section = document.createElement('section');
   section.id = 'pmsPage'; section.hidden = true;
   document.querySelector('.shell').append(section);
   const group = document.createElement('div'); group.className = 'pms-menu';
-  group.innerHTML = '<p class="pms-menu-label">PMS 營運</p>'+Object.entries(pages).map(([key,[title]])=>`<button class="nav-item" data-page="${key}">${title}</button>`).join('');
+  group.innerHTML = '<p class="pms-menu-label">PMS 營運</p>'+Object.entries(pages).map(([key,[title]])=>`<button class="nav-item" data-page="${key}"><span class="nav-icon" aria-hidden="true">${icons[key]}</span><span>${title}</span></button>`).join('');
   document.querySelector('#sidebar nav').append(group);
   const shortcuts = document.querySelector('.shortcut-grid');
   if(shortcuts) shortcuts.insertAdjacentHTML('beforeend',Object.entries(pages).map(([key,[title,description]])=>`<button class="shortcut" data-go="${key}"><strong>${title}</strong><span>${description}</span></button>`).join(''));
-  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=direct1',document.currentScript.src).href; document.head.append(style);
+  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=ui20261130',document.currentScript.src).href; document.head.append(style);
   const base = new URL('.',document.currentScript.src);
   let activeContext=null,viewGeneration=0;
   const dispose=()=>{viewGeneration++;activeContext?.dispose();activeContext=null;section.replaceChildren();};
@@ -38,7 +39,7 @@
       dispose();section.dataset.page=page;const current=viewGeneration;
       const loading=document.createElement('p');loading.setAttribute('role','status');loading.textContent='正在載入'+pages[page][0]+'…';section.append(loading);
       try{
-        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=direct1',base)),import(new URL(pages[page][2]+'/view.mjs?v=direct1',base))]);
+        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=ui20261130',base)),import(new URL(pages[page][2]+'/view.mjs?v=ui20261130',base))]);
         if(current!==viewGeneration)return;
         const element=document.createElement('div');element.className='pms-view';
         // Native same-document components isolate styles and IDs without a nested document.

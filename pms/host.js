@@ -11,7 +11,7 @@
   document.querySelector('#sidebar nav').append(group);
   const shortcuts = document.querySelector('.shortcut-grid');
   if(shortcuts) shortcuts.insertAdjacentHTML('beforeend',Object.entries(pages).map(([key,[title,description]])=>`<button class="shortcut" data-go="${key}"><strong>${title}</strong><span>${description}</span></button>`).join(''));
-  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=ui20261130',document.currentScript.src).href; document.head.append(style);
+  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=ui20261130b',document.currentScript.src).href; document.head.append(style);
   const base = new URL('.',document.currentScript.src);
   let activeContext=null,viewGeneration=0;
   const dispose=()=>{viewGeneration++;activeContext?.dispose();activeContext=null;section.replaceChildren();};
@@ -39,7 +39,7 @@
       dispose();section.dataset.page=page;const current=viewGeneration;
       const loading=document.createElement('p');loading.setAttribute('role','status');loading.textContent='正在載入'+pages[page][0]+'…';section.append(loading);
       try{
-        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=ui20261130',base)),import(new URL(pages[page][2]+'/view.mjs?v=ui20261130',base))]);
+        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=ui20261130b',base)),import(new URL(pages[page][2]+'/view.mjs?v=ui20261130b',base))]);
         if(current!==viewGeneration)return;
         const element=document.createElement('div');element.className='pms-view';
         // Native same-document components isolate styles and IDs without a nested document.

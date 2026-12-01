@@ -1,0 +1,6 @@
+# Keep line endings stable across Windows and GitHub.
+* text=auto
+*.html -text
+*.png binary
+*.jpg binary
+*.zip binary

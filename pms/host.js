@@ -21,7 +21,7 @@
       if(!/^\/pms\/(stores|orders|sales|status|forecast|rates|cooking|settings)(\?|$)/.test(path)) throw Error('無效的 PMS 請求');
       const current = generation;
       let data;
-      if(window.AZURE_SITE_CONFIG) data=await api(path,options.method||'GET',options.body);
+      if(authMode==='azure') data=await api(path,options.method||'GET',options.body);
       else {
         if(!client) throw Error('請先登入');
         const {data:session,error}=await client.auth.getSession();

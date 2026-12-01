@@ -94,7 +94,16 @@ async function start() {
   try {
     if (identity && identity.getAllAccounts().length === 1) { authMode='azure'; showLoggedIn(true); await load(); return; }
     const key = localStorage.getItem('health_public_key');
-    if (key) { initialize(key); const {data,error}=await client.auth.getSession(); if (error) throw error; if (data.session) { authMode='supabase'; showLoggedIn(true); await load(); return; } }
+    if (key) {
+      initialize(key);
+      const {data,error}=await client.auth.getSession(); if (error) throw error;
+      if (data.session) {
+        // 本機保存的登入可能已在其他裝置被撤銷；向 Supabase 確認仍有效，避免員工頁可讀但 PMS 回「未授權」。
+        const check = await client.auth.getUser();
+        if (check.error && (check.error.name === 'AuthSessionMissingError' || [401,403].includes(check.error.status))) { await client.auth.signOut({scope:'local'}); notice('登入已失效，請重新登入。'); }
+        else { authMode='supabase'; showLoggedIn(true); await load(); return; }
+      }
+    }
   } catch (e) { notice(e.message); }
   if (!authMode && (!window.supabase || !await supabaseReachable())) await switchToAzure('Supabase 登入目前無法回應，已切換為 Azure 安全登入。', false);
 }
@@ -112,7 +121,8 @@ $('logout').onclick = async () => {
   if (!window.PMSHost.canLeave()) return;
   const mode = authMode; employees=[]; authMode=''; showLoggedIn(false);
   if (mode === 'azure' && identity) { const account=identity.getActiveAccount() || identity.getAllAccounts()[0]; await identity.logoutRedirect({account, postLogoutRedirectUri:new URL('.', window.location.href).href}); return; }
-  if (client) await client.auth.signOut();
+  // 只登出這個瀏覽器；預設的全域登出會讓其他裝置、分頁的登入同時失效。
+  if (client) await client.auth.signOut({scope:'local'});
   setLoginMode('supabase'); notice('已登出');
 };
 $('add').onclick=()=>{ $('employeeForm').reset();$('recordId').value='';$('formTitle').textContent='新增員工';$('editor').showModal(); };

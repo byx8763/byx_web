@@ -1,0 +1,9 @@
+# Deployment packages, certificates and local QA files must not be committed.
+*.zip
+*.pem
+*.crt
+function-firewall-backup.json
+.codex-*/
+.env
+.env.*
+node_modules/

@@ -27,7 +27,7 @@
         const {data:session,error}=await client.auth.getSession();
         if(error||!session.session) throw Error('登入已過期，請重新登入');
         const response=await fetch('https://byx-c4amh3a7dse0hfbz.southeastasia-01.azurewebsites.net/api'+path,{method:options.method||'GET',headers:{Authorization:'Bearer '+session.session.access_token,apikey:localStorage.getItem('health_public_key'),'Content-Type':'application/json'},...(options.body?{body:JSON.stringify(options.body)}:{})});
-        data=await response.json();if(response.status===401) throw Error('登入已失效，請登出後重新登入');if(!response.ok) throw Error(data.error||data.msg||'PMS 服務發生錯誤');
+        try{data=await response.json();}catch{throw Error('PMS 服務暫時無法使用（'+response.status+'）');}if(response.status===401) throw Error('登入已失效，請登出後重新登入');if(!response.ok) throw Error(data.error||data.msg||'PMS 服務發生錯誤');
       }
       if(current!==generation||!data) throw Error('登入狀態已變更，請重新開啟看板');
       return data;

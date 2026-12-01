@@ -80,10 +80,12 @@ async function api(path, method='GET', body) {
 }
 
 /* ---------- 員工資料（依登入方式選擇來源） ---------- */
+// 把資料庫原始錯誤轉成看得懂的訊息（員工編號有唯一限制）。
+function friendlyDbError(error) { if (error?.code === '23505') return new Error('員工編號已存在'); return error; }
 const employeeStore = {
   async list() { if (authMode === 'azure') return api('/employees'); const {data,error}=await client.from('employees').select('*').order('employee_number'); if (error) throw error; return data; },
-  async create(row) { if (authMode === 'azure') return api('/employees','POST',row); const {error}=await client.from('employees').insert(row); if (error) throw error; },
-  async update(id,row) { if (authMode === 'azure') return api(`/employees/${encodeURIComponent(id)}`,'PUT',row); const {error}=await client.from('employees').update(row).eq('id',id); if (error) throw error; },
+  async create(row) { if (authMode === 'azure') return api('/employees','POST',row); const {error}=await client.from('employees').insert(row); if (error) throw friendlyDbError(error); },
+  async update(id,row) { if (authMode === 'azure') return api(`/employees/${encodeURIComponent(id)}`,'PUT',row); const {error}=await client.from('employees').update(row).eq('id',id); if (error) throw friendlyDbError(error); },
   async remove(id) { if (authMode === 'azure') return api(`/employees/${encodeURIComponent(id)}`,'DELETE'); const {error}=await client.from('employees').delete().eq('id',id); if (error) throw error; },
 };
 async function load() { const data=await employeeStore.list(); if (!data) return; employees=data; render(); renderHome(); }

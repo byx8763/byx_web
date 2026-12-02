@@ -31,7 +31,7 @@ function showPage(page) {
     b.classList.toggle('active', on);
     if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
-  if (page === 'home') { renderHome(); loadHomeDelivery(); if (!couponLoaded && !coupons.length) { couponLoaded = true; refreshCoupons(); } }
+  if (page === 'home') { renderHome(); if (!couponLoaded && !coupons.length) { couponLoaded = true; refreshCoupons(); } }
   if (page === 'coupons' && !couponLoaded) { couponLoaded = true; refreshCoupons(); }
   window.scrollTo(0, 0);
 }
@@ -82,51 +82,4 @@ function renderCouponKpi() {
 }
 document.addEventListener('coupons-updated', renderCouponKpi);
 
-/* 今日外送：沿用外送訂單頁的預設門市（TWI214，找不到時用第一間）。 */
-let deliveryLoadedAt = 0, deliveryLoading = null, deliveryRun = 0;
-function taipeiToday() {
-  const parts = new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
-  const get = type => parts.find(p => p.type === type).value; return `${get('year')}${get('month')}${get('day')}`;
-}
-const isCancelled = row => row.cancelOrderDateTime != null && String(row.cancelOrderDateTime).trim() !== '';
-const orderPlatform = row => String(row.FAName ?? '').endsWith('-FP') ? 'FP' : String(row.FAName ?? '').endsWith('-UE') ? 'UE' : 'OTHER';
-function orderHour(row) { const match = [...String(row.deliveryDateTime ?? '').matchAll(/(\d{1,2}):(\d{2})/g)].pop(); const hour = match ? Number(match[1]) : NaN; return hour >= 0 && hour < 24 ? hour : null; }
-function renderDeliveryChart(orders) {
-  const counts = new Map();
-  for (const row of orders) { const hour = orderHour(row); if (hour !== null) counts.set(hour, (counts.get(hour) || 0) + 1); }
-  if (!counts.size) { $('deliveryChart').innerHTML = '<p class="empty">今天還沒有外送訂單。</p>'; return; }
-  const hours = [...counts.keys()], first = Math.min(10, ...hours), last = Math.max(21, ...hours), max = Math.max(...counts.values());
-  const bars = [];
-  for (let h = first; h <= last; h++) { const n = counts.get(h) || 0; bars.push(`<span class="bar${n && n >= max * .8 ? ' peak' : ''}" style="height:${Math.max(n / max * 100, n ? 4 : 0)}%" title="${h}:00 ${n} 單"><span class="sr">${h}:00 ${n} 單</span></span>`); }
-  $('deliveryChart').innerHTML = `<div class="bars">${bars.join('')}</div><div class="axis"><span>${first}:00</span><span>${Math.round((first + last) / 2)}:00</span><span>${last}:00</span></div>`;
-}
-async function loadHomeDelivery() {
-  if (deliveryLoading || Date.now() - deliveryLoadedAt < 5 * 60 * 1000) return;
-  const run = ++deliveryRun;
-  deliveryLoading = (async () => {
-    try {
-      const stores = await window.PMSHost.request('/pms/stores');
-      const store = Array.isArray(stores) ? stores.find(s => s.code === 'TWI214') || stores[0] : null;
-      if (!store) throw new Error('沒有可查詢的門市');
-      const data = await window.PMSHost.request('/pms/orders?' + new URLSearchParams({storeCode:store.code, orderDate:taipeiToday()}));
-      if (run !== deliveryRun) return;
-      if (data.success !== true || !Array.isArray(data.list)) throw new Error(data.msg || '資料格式不正確');
-      const active = data.list.filter(row => !isCancelled(row));
-      const fp = active.filter(row => orderPlatform(row) === 'FP').length, ue = active.filter(row => orderPlatform(row) === 'UE').length;
-      $('kpiDelivery').textContent = active.length;
-      $('kpiDeliveryNote').textContent = `單（不含取消）FP ${fp} · UE ${ue}`;
-      $('deliveryStore').textContent = `${store.code} · ${store.name}`;
-      renderDeliveryChart(active);
-      deliveryLoadedAt = Date.now();
-    } catch (error) {
-      if (run !== deliveryRun) return;
-      $('kpiDelivery').textContent = '—'; $('kpiDeliveryNote').textContent = '無法取得資料';
-      $('deliveryChart').innerHTML = `<p class="empty">無法取得外送資料：${escapeText(error.message)}</p>`;
-    } finally { if (run === deliveryRun) deliveryLoading = null; }
-  })();
-}
-window.resetHome = () => {
-  deliveryLoadedAt = 0; deliveryRun++; deliveryLoading = null;
-  $('kpiDelivery').textContent = '—'; $('kpiDeliveryNote').textContent = '載入中…'; $('deliveryStore').textContent = ''; $('deliveryChart').replaceChildren();
-};
 start();

@@ -73,7 +73,7 @@ button:focus-visible{outline:2px solid #e8a317;outline-offset:2px}
 .login .login-switch button{width:auto;margin:0}
 
 /* ---------- 主畫面：營運總覽 ---------- */
-.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .kpi-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:#fff;color:#6f6563;border:1px solid #eadfdd;border-radius:14px;padding:16px 18px;font-weight:500}
 .kpi-card:hover{background:#fdf6f5;border-color:#e0cfcc}
 .kpi-card strong{font-size:2rem;line-height:1.1;color:#292526;font-variant-numeric:tabular-nums}
@@ -86,12 +86,6 @@ button:focus-visible{outline:2px solid #e8a317;outline-offset:2px}
 .reminder:hover{background:#fdf6f5}
 .reminder small{display:block;color:#766e6c;margin-top:4px}
 .reminder .status{margin-top:0}
-.hour-chart{margin-top:16px}
-.bars{display:flex;align-items:flex-end;gap:4px;height:130px;border-bottom:1px solid #eadfdd}
-.bar{flex:1;background:#ecc9ca;border-radius:3px 3px 0 0;position:relative}
-.bar.peak{background:#a32128}
-.axis{display:flex;justify-content:space-between;font-size:.75rem;color:#8a7f7d;margin-top:4px}
-.shortcut-title{font-size:.95rem;margin-top:22px}
 .shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .shortcut{background:#faf7f6;border:1px solid #ece2e0;color:#312a29;text-align:left;padding:12px 14px}
 .shortcut:hover{background:#f8e8e7}
@@ -137,7 +131,6 @@ dialog::backdrop{background:#2b121299}
 .tabbar,.nav-backdrop,.sheet-backdrop{display:none}
 
 @media(max-width:1000px){
-  .kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
   .home-grid{grid-template-columns:minmax(0,1fr)}
   .coupon-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -203,5 +196,9 @@ dialog::backdrop{background:#2b121299}
   .card{padding:14px}
   .filters{margin-inline:-14px;padding-inline:14px}
   .kpi-card strong{font-size:1.35rem}
+}
+@media(max-width:600px){
+  .kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi-card:last-child{grid-column:1/-1}
 }
 @media(prefers-reduced-motion:reduce){.sidebar{transition:none}}

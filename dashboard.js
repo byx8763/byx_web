@@ -1,5 +1,5 @@
 const PAGE_INFO = {
-  home:['主畫面','總覽'], health:['員工體檢管理','人事'], coupons:['優惠券查詢','營運'],
+  home:['主畫面','主畫面'], health:['員工體檢管理','人事'], coupons:['優惠券查詢','營運'],
   delivery:['外送訂單','PMS 營運'], sales:['銷售報表','PMS 營運'], product:['產品管理','PMS 營運'],
 };
 const PMS_PAGES = ['delivery','sales','product'];
@@ -24,7 +24,8 @@ function showPage(page) {
   $('homePage').hidden = page !== 'home'; $('dashboard').hidden = page !== 'health'; $('couponPage').hidden = page !== 'coupons';
   $('add').hidden = page !== 'health';
   const [title, crumb] = PAGE_INFO[page];
-  $('pageTitle').textContent = title; $('pageCrumb').textContent = crumb;
+  $('pageTitle').textContent = page === 'home' ? homeGreeting() : title; $('pageCrumb').textContent = crumb;
+  document.title = `${title}｜管理平台`;
   document.querySelectorAll('[data-page]').forEach(b => {
     const on = b.dataset.page === page || (b.dataset.tabGroup === 'pms' && PMS_PAGES.includes(page));
     b.classList.toggle('active', on);
@@ -42,9 +43,12 @@ document.addEventListener('click', event => {
 });
 
 /* ---------- 主畫面：營運總覽 ---------- */
-function renderHome() {
+function homeGreeting() {
   const now = new Date(), hour = now.getHours();
-  $('homeGreeting').textContent = `${hour < 11 ? '早安' : hour < 18 ? '午安' : '晚安'}，今天是 ${now.toLocaleDateString('zh-TW',{month:'long',day:'numeric',weekday:'short'})}`;
+  const greeting = hour < 5 ? '晚安' : hour < 11 ? '早安' : hour < 18 ? '午安' : '晚安';
+  return `${greeting}，今天是 ${now.getMonth() + 1} 月 ${now.getDate()} 日（週${'日一二三四五六'[now.getDay()]}）`;
+}
+function renderHome() {
   const items = []; let soon = 0, overdue = 0, longest = 0;
   for (const e of employees) {
     const {age, labor, food} = examsFor(e), state = overallState(labor, food);

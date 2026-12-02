@@ -39,7 +39,7 @@
       dispose();section.dataset.page=page;const current=viewGeneration;
       const loading=document.createElement('p');loading.setAttribute('role','status');loading.textContent='正在載入'+pages[page][0]+'…';section.append(loading);
       try{
-        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=ui20261130b',base)),import(new URL(pages[page][2]+'/view.mjs?v=ui20261130b',base))]);
+        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=autosave20261203',base)),import(new URL(pages[page][2]+'/view.mjs?v=autosave20261203',base))]);
         if(current!==viewGeneration)return;
         const element=document.createElement('div');element.className='pms-view';
         // Native same-document components isolate styles and IDs without a nested document.
@@ -47,7 +47,7 @@
         await view.mount(activeContext);
       }catch(error){if(current!==viewGeneration)return;activeContext?.dispose();activeContext=null;section.replaceChildren();const message=document.createElement('p');message.setAttribute('role','alert');message.textContent='無法載入看板：'+error.message;const retry=document.createElement('button');retry.textContent='重試';retry.onclick=()=>{delete section.dataset.page;window.PMSHost.showPage(page);};section.append(message,retry);}
     },
-    canLeave(page){if(page&&page===section.dataset.page)return true;return !activeContext?.hasUnsaved()||confirm('有尚未儲存至帳號的設定，確定離開此頁面？');},
+    canLeave(page){if(page&&page===section.dataset.page)return true;return !activeContext?.hasFailedSave()||confirm('設定自動儲存失敗，離開後這些變更不會保留。確定離開此頁面？');},
     reset(){generation++;dispose();section.hidden=true;delete section.dataset.page;}
   };
 })();

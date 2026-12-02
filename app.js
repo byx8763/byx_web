@@ -9,7 +9,24 @@ const escapeText = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'
 function currentAge(e) { return Number(e.age_at_entry) + new Date().getFullYear() - e.age_entry_year; }
 function addYears(date, years) { const [y,m,d] = date.split('-').map(Number); const last = new Date(y + years, m, 0).getDate(); return new Date(y + years, m - 1, Math.min(d,last)); }
 function exam(date, years) { if (!date) return { text:'未填寫', state:'', due:false }; const deadline = addYears(date, years); const today = new Date(); today.setHours(0,0,0,0); const days = Math.round((Date.UTC(deadline.getFullYear(),deadline.getMonth(),deadline.getDate()) - Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())) / 86400000); return { text: deadline.toLocaleDateString('zh-TW'), state: days < 0 ? 'overdue' : days <= 30 ? 'soon' : '', label: days < 0 ? `已逾期 ${-days} 天` : days === 0 ? '今日到期' : days <= 30 ? `剩餘 ${days} 天` : '正常', due: days <= 30 }; }
-function render() { const term = $('search').value.trim().toLowerCase(); let soon=0, overdue=0; const visible=[]; for (const e of employees) { const age=currentAge(e); const labor=exam(e.labor_exam_date, age>=65?1:age>=40?3:5), food=exam(e.food_exam_date,1); if ([labor,food].some(x=>x.state==='overdue')) overdue++; else if ([labor,food].some(x=>x.state==='soon')) soon++; if ((e.name+' '+e.employee_number).toLowerCase().includes(term) && (!$('onlyDue').checked || labor.due || food.due)) visible.push({e,age,labor,food}); } $('total').textContent=employees.length; $('soon').textContent=soon; $('overdue').textContent=overdue; const cell=(date,x)=>date ? `${escapeText(date)}<small>到期：${x.text}</small><span class="status ${x.state}">${x.label}</span>` : '<span class="muted">未填寫</span>'; $('rows').innerHTML=visible.map(({e,age,labor,food})=>`<tr><td><strong>${escapeText(e.name)}</strong><small>${escapeText(e.employee_number)}</small></td><td>${age} 歲</td><td>${cell(e.labor_exam_date,labor)}</td><td>${cell(e.food_exam_date,food)}</td><td><button class="link" data-edit="${e.id}">編輯</button><button class="link delete" data-delete="${e.id}">刪除</button></td></tr>`).join(''); $('empty').hidden=visible.length>0; }
+let dueFilter = 'all';
+function examsFor(e) { const age=currentAge(e); return {age, labor:exam(e.labor_exam_date, age>=65?1:age>=40?3:5), food:exam(e.food_exam_date,1)}; }
+function overallState(labor, food) { return [labor,food].some(x=>x.state==='overdue') ? 'overdue' : [labor,food].some(x=>x.state==='soon') ? 'soon' : ''; }
+function setDueFilter(value) { dueFilter = ['soon','overdue'].includes(value) ? value : 'all'; document.querySelectorAll('[data-due]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.due===dueFilter))); render(); }
+function render() {
+  const term=$('search').value.trim().toLowerCase(); let soon=0, overdue=0; const visible=[];
+  for (const e of employees) {
+    const {age,labor,food}=examsFor(e); const state=overallState(labor,food);
+    if (state==='overdue') overdue++; else if (state==='soon') soon++;
+    if ((e.name+' '+e.employee_number).toLowerCase().includes(term) && (dueFilter==='all' || state===dueFilter)) visible.push({e,age,labor,food,state});
+  }
+  $('total').textContent=employees.length; $('soon').textContent=soon; $('overdue').textContent=overdue;
+  $('chipAll').textContent=employees.length; $('chipSoon').textContent=soon; $('chipOverdue').textContent=overdue;
+  const cell=(date,x)=>date ? `${escapeText(date)}<small>到期：${x.text}</small><span class="status ${x.state}">${x.label}</span>` : '<span class="muted">未填寫</span>';
+  const badge=state=>`<span class="status row-status ${state}">${state==='overdue'?'已逾期':state==='soon'?'即將到期':'正常'}</span>`;
+  $('rows').innerHTML=visible.map(({e,age,labor,food,state})=>`<tr><td><div class="who"><strong>${escapeText(e.name)}</strong>${badge(state)}</div><small>${escapeText(e.employee_number)}<span class="age-inline"> · ${age} 歲</span></small></td><td>${age} 歲</td><td>${cell(e.labor_exam_date,labor)}</td><td>${cell(e.food_exam_date,food)}</td><td><button class="link" data-edit="${e.id}">編輯</button><button class="link delete" data-delete="${e.id}">刪除</button></td></tr>`).join('');
+  $('empty').hidden=visible.length>0;
+}
 
 /* ---------- 逾時與 Supabase 可用性 ---------- */
 function timeoutSignal(ms) {
@@ -89,7 +106,19 @@ const employeeStore = {
   async remove(id) { if (authMode === 'azure') return api(`/employees/${encodeURIComponent(id)}`,'DELETE'); const {error}=await client.from('employees').delete().eq('id',id); if (error) throw error; },
 };
 async function load() { const data=await employeeStore.list(); if (!data) return; employees=data; render(); renderHome(); }
-function showLoggedIn(yes) { if(!yes) window.PMSHost?.reset(); $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; if (yes) showPage('home'); else { $('dashboard').hidden=true; $('homePage').hidden=true; $('couponPage').hidden=true; } }
+function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); window.resetHome?.(); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage('home'); } else { $('dashboard').hidden=true; $('homePage').hidden=true; $('couponPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; } }
+// 側欄底部顯示目前登入的帳號與登入方式。
+async function showAccount() {
+  let name = '';
+  try {
+    if (authMode === 'azure') { const account = identity?.getActiveAccount() || identity?.getAllAccounts()[0]; name = account?.name || account?.username || ''; }
+    else if (client) { const {data} = await client.auth.getUser(); name = data?.user?.email || ''; }
+  } catch { /* 顯示預設名稱即可 */ }
+  $('accountName').textContent = name || '管理員';
+  $('accountName').title = name;
+  $('accountAvatar').textContent = (name.trim()[0] || '管').toUpperCase();
+  $('accountMode').textContent = authMode === 'azure' ? 'Azure 登入' : 'Supabase 登入';
+}
 
 async function start() {
   try { await initAzure(); } catch (e) { identity = null; azureInitError = e.message; }
@@ -127,8 +156,10 @@ $('logout').onclick = async () => {
   if (client) await client.auth.signOut({scope:'local'});
   setLoginMode('supabase'); notice('已登出');
 };
+function openEditor(e) { const f=$('employeeForm'); f.reset();$('recordId').value=e.id;f.elements.name.value=e.name;f.elements.employee_number.value=e.employee_number;f.elements.age.value=currentAge(e);f.elements.labor_exam_date.value=e.labor_exam_date||'';f.elements.food_exam_date.value=e.food_exam_date||'';$('formTitle').textContent='編輯員工';$('editor').showModal(); }
 $('add').onclick=()=>{ $('employeeForm').reset();$('recordId').value='';$('formTitle').textContent='新增員工';$('editor').showModal(); };
 $('close').onclick=$('cancel').onclick=()=>$('editor').close();
-$('rows').onclick=async event=>{const id=event.target.dataset.edit||event.target.dataset.delete;if(!id)return;const e=employees.find(x=>String(x.id)===id);if(!e)return;if(event.target.dataset.delete){if(!confirm(`確定刪除「${e.name}」？此動作無法復原。`))return;try{await employeeStore.remove(id);await load();}catch(err){notice('刪除失敗：'+err.message);}return;} const f=$('employeeForm'); f.reset();$('recordId').value=e.id;f.elements.name.value=e.name;f.elements.employee_number.value=e.employee_number;f.elements.age.value=currentAge(e);f.elements.labor_exam_date.value=e.labor_exam_date||'';f.elements.food_exam_date.value=e.food_exam_date||'';$('formTitle').textContent='編輯員工';$('editor').showModal();};
+$('rows').onclick=async event=>{const id=event.target.dataset.edit||event.target.dataset.delete;if(!id)return;const e=employees.find(x=>String(x.id)===id);if(!e)return;if(event.target.dataset.delete){if(!confirm(`確定刪除「${e.name}」？此動作無法復原。`))return;try{await employeeStore.remove(id);await load();}catch(err){notice('刪除失敗：'+err.message);}return;} openEditor(e);};
 $('employeeForm').onsubmit=async event=>{event.preventDefault();notice('');const f=event.target;const row={name:f.elements.name.value.trim(),employee_number:f.elements.employee_number.value.trim(),age_at_entry:Number(f.elements.age.value),age_entry_year:new Date().getFullYear(),labor_exam_date:f.elements.labor_exam_date.value||null,food_exam_date:f.elements.food_exam_date.value||null};if(!row.name||!row.employee_number){notice('姓名與員工編號不可空白。');return;}try{const id=$('recordId').value;if(id)await employeeStore.update(id,row);else await employeeStore.create(row);$('editor').close();await load();}catch(e){notice('儲存失敗：'+e.message);}};
-$('search').oninput=render;$('onlyDue').onchange=render;
+$('search').oninput=render;
+document.querySelectorAll('[data-due]').forEach(b=>b.addEventListener('click',()=>setDueFilter(b.dataset.due)));

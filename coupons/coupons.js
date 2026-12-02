@@ -9,6 +9,9 @@ function renderCoupons() {
   results.sort((a,b) => sort === 'date' ? String(a.end_date || '').localeCompare(String(b.end_date || '')) : sort === 'code' ? String(a.coupon_code).localeCompare(String(b.coupon_code)) : (Number(a.price)||0)-(Number(b.price)||0));
   if (sort === 'priceDesc') results.reverse();
   $('couponCount').textContent = `找到 ${results.length} 張優惠券`;
+  const active = (include.length ? 1 : 0) + (exclude.length ? 1 : 0) + (validity !== 'all' ? 1 : 0);
+  $('couponFilterCount').textContent = active ? String(active) : '';
+  $('couponFilterDone').textContent = `顯示 ${results.length} 筆`;
   $('couponResults').innerHTML = results.map(c => `<details class="coupon"><summary><span><strong>${escapeText(c.coupon_code)}　${escapeText(c.name)}</strong><small>${escapeText(c.start_date || '—')} ～ ${escapeText(c.end_date || '—')}</small></span><b>NT$${escapeText(c.price ?? '—')}</b></summary><ul>${c.items.map(i=>`<li>${escapeText(i.name || '')} × ${escapeText(i.count ?? 1)}${Array.isArray(i.flavors) ? i.flavors.map(f=>`<div class="hint">可更換：${escapeText(f.name || '')}　加價 ${escapeText(f.addition_price ?? 0)}</div>`).join('') : ''}</li>`).join('')}</ul></details>`).join('') || '<p class="empty">沒有符合條件的優惠券。</p>';
 }
 async function refreshCoupons() {
@@ -24,8 +27,18 @@ async function refreshCoupons() {
     try { localStorage.setItem('coupon_snapshot',JSON.stringify(snapshot)); } catch (_) { /* Display still works without a cache. */ }
     $('couponUpdated').textContent = `上次下載：${new Date(snapshot.downloadedAt).toLocaleString('zh-TW')}　來源更新：${data.last_update || '未知'}`; $('couponNotice').textContent = ''; renderCoupons();
   } catch (err) { $('couponNotice').textContent = `更新失敗：${err.message}。${coupons.length ? '顯示上次儲存的資料。' : '目前沒有可用資料，請稍後再試。'}`; }
-  finally { $('couponRefresh').disabled = false; }
+  finally { $('couponRefresh').disabled = false; document.dispatchEvent(new Event('coupons-updated')); }
 }
 try { const cached = JSON.parse(localStorage.getItem('coupon_snapshot')); if (cached && Array.isArray(cached.data?.coupon_list) && cached.data.coupon_list.every(c=>c && Array.isArray(c.items))) { coupons = cached.data.coupon_list; $('couponUpdated').textContent = `上次下載：${new Date(cached.downloadedAt).toLocaleString('zh-TW')}　來源更新：${cached.data.last_update || '未知'}`; renderCoupons(); } } catch (_) { /* Ignore invalid cache. */ }
 $('couponRefresh').addEventListener('click',refreshCoupons);
 ['couponSearch','couponInclude','couponExclude','couponValidity','couponSort'].forEach(id=>$(id).addEventListener('input',renderCoupons));
+/* 手機版：篩選條件收進底部面板。 */
+function setCouponSheet(open) {
+  $('couponFilters').classList.toggle('open', open);
+  $('couponSheetBackdrop').hidden = !open;
+  $('couponFilterOpen').setAttribute('aria-expanded', String(open));
+  if (open) $('couponFilterClose').focus(); else if (document.activeElement && $('couponFilters').contains(document.activeElement)) $('couponFilterOpen').focus();
+}
+$('couponFilterOpen').addEventListener('click', () => setCouponSheet(true));
+['couponFilterClose','couponFilterDone','couponSheetBackdrop'].forEach(id => $(id).addEventListener('click', () => setCouponSheet(false)));
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && $('couponFilters').classList.contains('open')) setCouponSheet(false); });

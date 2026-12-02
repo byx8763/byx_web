@@ -8,6 +8,11 @@ h2{font-size:1.2rem}
 .muted{color:#6f6563;margin-top:6px;line-height:1.5}
 .hint{font-size:.83rem;line-height:1.5;color:#6f6563;margin-top:7px}
 .empty{text-align:center;padding:30px;color:#6f6563}
+.icon-sprite{position:absolute;width:0;height:0;overflow:hidden}
+.i{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#add,#logout,#couponRefresh,.filter-open{display:inline-flex;align-items:center;gap:6px}
+.icon{display:inline-grid;place-items:center}
+.icon .i{width:22px;height:22px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 
 label{display:block;font-size:.9rem;font-weight:700;margin-top:16px}
@@ -38,13 +43,15 @@ button:focus-visible{outline:2px solid #e8a317;outline-offset:2px}
 /* ---------- 外框：分組側欄 ---------- */
 .app-layout{min-height:100vh;display:flex}
 .sidebar{width:240px;flex:none;background:#fff;border-right:1px solid #eadfdd;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
-.brand{background:#981c22;color:#fff;display:flex;gap:12px;align-items:center;padding:22px 20px;font-size:1.25rem;font-weight:800;flex:none}
+.brand .i{width:24px;height:24px}
+.brand{background:#981c22;color:#fff;display:flex;gap:10px;align-items:center;padding:22px 20px;font-size:1.25rem;font-weight:800;flex:none}
 .sidebar nav{padding:12px 10px;flex:1}
 .nav-group,.pms-menu-label{font-size:.8rem;font-weight:700;color:#8a7f7d;padding:14px 12px 4px;margin:0}
 .nav-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;color:#393233;padding:11px 12px;margin-bottom:2px;font-weight:500}
 .nav-item:hover,.nav-item.active{background:#f8e8e7;color:#991d24}
 .nav-item.active{font-weight:700}
-.nav-icon{display:inline-block;width:16px;text-align:center;flex:none;font-weight:400}
+.nav-icon{display:inline-grid;place-items:center;width:20px;flex:none}
+.nav-icon .i{width:19px;height:19px;stroke-width:1.8}
 .account{display:flex;align-items:center;gap:10px;border-top:1px solid #eadfdd;padding:14px 14px;flex:none}
 .avatar{width:34px;height:34px;border-radius:50%;background:#f6e9e8;color:#8e2025;display:grid;place-items:center;font-weight:800;flex:none}
 .account-text{flex:1;min-width:0}
@@ -66,7 +73,6 @@ button:focus-visible{outline:2px solid #e8a317;outline-offset:2px}
 .login .login-switch button{width:auto;margin:0}
 
 /* ---------- 主畫面：營運總覽 ---------- */
-.greeting{font-size:1.15rem;font-weight:700;margin-bottom:14px}
 .kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .kpi-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:#fff;color:#6f6563;border:1px solid #eadfdd;border-radius:14px;padding:16px 18px;font-weight:500}
 .kpi-card:hover{background:#fdf6f5;border-color:#e0cfcc}
@@ -89,6 +95,8 @@ button:focus-visible{outline:2px solid #e8a317;outline-offset:2px}
 .shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .shortcut{background:#faf7f6;border:1px solid #ece2e0;color:#312a29;text-align:left;padding:12px 14px}
 .shortcut:hover{background:#f8e8e7}
+.shortcut strong{display:flex;align-items:center;gap:8px}
+.shortcut strong .i{color:#a32128}
 .shortcut span{display:block;margin-top:4px;font-size:.82rem;font-weight:400;color:#766e6c}
 
 /* ---------- 員工體檢 ---------- */
@@ -147,7 +155,7 @@ dialog::backdrop{background:#2b121299}
   body:not(.signed-in) .topbar{display:none}
   .tabbar:not([hidden]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;z-index:20;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #eadfdd;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
   .tabbar button{display:grid;justify-items:center;gap:1px;background:transparent;color:#766e6c;font-size:.72rem;font-weight:500;padding:6px 2px;min-height:52px}
-  .tabbar button span{font-size:1.15rem;line-height:1.2}
+  .tabbar button .i{width:22px;height:22px;stroke-width:1.8}
   .tabbar button.active{color:#a32128;font-weight:700}
   .tabbar button:hover{background:#fdf6f5}
   #add:not([hidden]){position:fixed;z-index:15;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));border-radius:99px;padding:13px 20px;box-shadow:0 8px 20px #a3212855}

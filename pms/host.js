@@ -11,7 +11,7 @@
   document.querySelector('#sidebar nav').append(group);
   const shortcuts = document.querySelector('.shortcut-grid');
   if(shortcuts) shortcuts.insertAdjacentHTML('beforeend',Object.entries(pages).map(([key,[title,description]])=>`<button class="shortcut" data-go="${key}"><strong>${title}</strong><span>${description}</span></button>`).join(''));
-  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=ui20261130b',document.currentScript.src).href; document.head.append(style);
+  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=layout20261202',document.currentScript.src).href; document.head.append(style);
   const base = new URL('.',document.currentScript.src);
   let activeContext=null,viewGeneration=0;
   const dispose=()=>{viewGeneration++;activeContext?.dispose();activeContext=null;section.replaceChildren();};

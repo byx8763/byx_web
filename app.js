@@ -105,8 +105,8 @@ const employeeStore = {
   async update(id,row) { if (authMode === 'azure') return api(`/employees/${encodeURIComponent(id)}`,'PUT',row); const {error}=await client.from('employees').update(row).eq('id',id); if (error) throw friendlyDbError(error); },
   async remove(id) { if (authMode === 'azure') return api(`/employees/${encodeURIComponent(id)}`,'DELETE'); const {error}=await client.from('employees').delete().eq('id',id); if (error) throw error; },
 };
-async function load() { const data=await employeeStore.list(); if (!data) return; employees=data; render(); renderHome(); }
-function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage('home'); } else { $('dashboard').hidden=true; $('homePage').hidden=true; $('couponPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; document.title='管理平台'; } }
+async function load() { const data=await employeeStore.list(); if (!data) return; employees=data; render(); renderStaff(); renderHome(); }
+function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage('home'); } else { $('dashboard').hidden=true; $('staffPage').hidden=true; $('hrSwitch').hidden=true; $('homePage').hidden=true; $('couponPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; document.title='管理平台'; } }
 // 側欄底部顯示目前登入的帳號與登入方式。
 async function showAccount() {
   let name = '';
@@ -157,7 +157,7 @@ $('logout').onclick = async () => {
   setLoginMode('supabase'); notice('已登出');
 };
 function openEditor(e) { const f=$('employeeForm'); f.reset();$('recordId').value=e.id;f.elements.name.value=e.name;f.elements.employee_number.value=e.employee_number;f.elements.age.value=currentAge(e);f.elements.labor_exam_date.value=e.labor_exam_date||'';f.elements.food_exam_date.value=e.food_exam_date||'';$('formTitle').textContent='編輯員工';$('editor').showModal(); }
-$('add').onclick=()=>{ $('employeeForm').reset();$('recordId').value='';$('formTitle').textContent='新增員工';$('editor').showModal(); };
+$('add').onclick=()=>{ if (currentPage==='staff') { openStaffEditor(null); return; } $('employeeForm').reset();$('recordId').value='';$('formTitle').textContent='新增員工';$('editor').showModal(); };
 $('close').onclick=$('cancel').onclick=()=>$('editor').close();
 $('rows').onclick=async event=>{const id=event.target.dataset.edit||event.target.dataset.delete;if(!id)return;const e=employees.find(x=>String(x.id)===id);if(!e)return;if(event.target.dataset.delete){if(!confirm(`確定刪除「${e.name}」？此動作無法復原。`))return;try{await employeeStore.remove(id);await load();}catch(err){notice('刪除失敗：'+err.message);}return;} openEditor(e);};
 $('employeeForm').onsubmit=async event=>{event.preventDefault();notice('');const f=event.target;const row={name:f.elements.name.value.trim(),employee_number:f.elements.employee_number.value.trim(),age_at_entry:Number(f.elements.age.value),age_entry_year:new Date().getFullYear(),labor_exam_date:f.elements.labor_exam_date.value||null,food_exam_date:f.elements.food_exam_date.value||null};if(!row.name||!row.employee_number){notice('姓名與員工編號不可空白。');return;}try{const id=$('recordId').value;if(id)await employeeStore.update(id,row);else await employeeStore.create(row);$('editor').close();await load();}catch(e){notice('儲存失敗：'+e.message);}};

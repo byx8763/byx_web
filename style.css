@@ -273,7 +273,7 @@ dialog::backdrop{background:#2b121299}
 .store-row:hover{background:#fdf9f8}
 .store-code{font-variant-numeric:tabular-nums;font-weight:700;color:#8e2025;font-size:.9rem}
 .store-name{font-weight:700}
-.store-id .store-name,.store-id .store-tags{display:none}
+.store-id .store-name,.store-id .store-tags,.store-id .store-rating{display:none}
 .store-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
 .store-tag{font-size:.74rem;border-radius:5px;padding:2px 7px;white-space:nowrap}
 .store-tag.breakfast{background:#fff3d9;color:#8a5a06}
@@ -302,7 +302,7 @@ dialog::backdrop{background:#2b121299}
   .store-row>.store-today small{display:none}
   .store-id{grid-column:1;grid-row:1;display:flex;flex-direction:column}
   .store-id .store-name{display:block;color:#292526;font-size:1rem;order:-1}
-  .store-id .store-tags{display:flex}
+  .store-id .store-tags,.store-id .store-rating{display:flex}
   .store-id .store-code{font-size:.78rem;font-weight:600;color:#8a7f7d;margin-top:2px}
   .store-name-col{display:none}
   .store-row>.store-addr,.store-row>.store-hours{grid-column:1/-1;display:flex;gap:8px;border-top:1px solid #f1e9e7;padding-top:8px;font-size:.9rem}
@@ -337,3 +337,7 @@ dialog::backdrop{background:#2b121299}
   .store-phone .store-tel{margin:0;font-size:.95rem;min-height:32px}
   .store-phone .store-tel .i{display:none}
 }
+.store-rating{display:flex;align-items:center;gap:3px;margin-top:4px;font-size:.85rem;font-weight:700;color:#8a5a06;font-variant-numeric:tabular-nums;white-space:nowrap}
+.store-rating .i{width:.95em;height:.95em;fill:#e8a317;stroke:#e8a317}
+.store-rating small{font-weight:400;color:#8a7f7d;margin-left:4px;font-size:.78rem}
+.store-pop .store-rating{margin:6px 0 0}

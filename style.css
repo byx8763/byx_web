@@ -327,3 +327,13 @@ dialog::backdrop{background:#2b121299}
   .store-map{height:calc(100dvh - 260px);min-height:340px}
   .store-locate{min-height:36px}
 }
+.store-tel{display:inline-flex;align-items:center;gap:4px;color:#4a4243;text-decoration:none;font-size:.85rem;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.store-tel:hover{color:#a32128;text-decoration:underline}
+.store-tel .i{width:.95em;height:.95em;color:#a32128}
+.store-phone{display:none}
+.leaflet-container .store-pop .store-tel{margin:0;color:#4a4243;font-weight:500}
+@media(max-width:800px){
+  .store-row>.store-phone{grid-column:1/-1;display:flex;gap:8px;align-items:center;border-top:1px solid #f1e9e7;padding-top:8px}
+  .store-phone .store-tel{margin:0;font-size:.95rem;min-height:32px}
+  .store-phone .store-tel .i{display:none}
+}

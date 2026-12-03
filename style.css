@@ -260,3 +260,52 @@ dialog::backdrop{background:#2b121299}
   .kpi-card:last-child{grid-column:1/-1}
 }
 @media(prefers-reduced-motion:reduce){.sidebar{transition:none}}
+
+/* ---------- 餐廳資料 ---------- */
+.status.open{background:#e6f4ec;color:#2c7a4b}
+.metric.good strong{color:#2c7a4b}
+.store-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:end}
+.store-filters label{margin-top:0}
+#storeChips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.store-count{margin:12px 0 4px}
+.store-head,.store-row{display:grid;grid-template-columns:86px minmax(0,1.15fr) minmax(0,1.6fr) minmax(0,1.35fr) 132px;gap:14px;align-items:start;padding:13px 10px;border-bottom:1px solid #f1e9e7}
+.store-head{font-size:.82rem;color:#6f6563;font-weight:700;padding-top:6px}
+.store-row:hover{background:#fdf9f8}
+.store-code{font-variant-numeric:tabular-nums;font-weight:700;color:#8e2025;font-size:.9rem}
+.store-name{font-weight:700}
+.store-id .store-name,.store-id .store-tags{display:none}
+.store-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.store-tag{font-size:.74rem;border-radius:5px;padding:2px 7px;white-space:nowrap}
+.store-tag.breakfast{background:#fff3d9;color:#8a5a06}
+.store-tag.drive{background:#e8f0fb;color:#2c5a93}
+.store-addr{line-height:1.45}
+.store-addr a{color:#a32128;font-size:.82rem;text-decoration:none;display:inline-flex;align-items:center;gap:3px;margin-top:4px}
+.store-addr a:hover{text-decoration:underline}
+.store-hour-list{display:grid;gap:3px;font-size:.9rem}
+.store-hour-list>div{display:flex;gap:8px}
+.store-hour-list span:first-child{color:#6f6563;min-width:5.2em}
+.store-hour-list span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.store-today .status{margin-top:0}
+.store-today small{display:block;color:#6f6563;font-size:.8rem;margin-top:5px;font-variant-numeric:tabular-nums}
+.store-icon{display:none}
+@media(max-width:1000px){
+  .store-head,.store-row{grid-template-columns:76px minmax(0,1fr) minmax(0,1.3fr) 12.5em}
+  .store-head>:last-child,.store-row>.store-today{display:none}
+}
+@media(max-width:800px){
+  .store-filters{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+  #storeChips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-18px;padding:0 18px 4px}
+  #storeChips .chip{flex:none}
+  .store-head{display:none}
+  .store-row,.store-row:hover{grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;border:1px solid #eadfdd;border-radius:12px;margin-bottom:10px;padding:12px 14px;background:#fff}
+  .store-row>.store-today{display:block;grid-column:2;grid-row:1;text-align:right}
+  .store-row>.store-today small{display:none}
+  .store-id{grid-column:1;grid-row:1;display:flex;flex-direction:column}
+  .store-id .store-name{display:block;color:#292526;font-size:1rem;order:-1}
+  .store-id .store-tags{display:flex}
+  .store-id .store-code{font-size:.78rem;font-weight:600;color:#8a7f7d;margin-top:2px}
+  .store-name-col{display:none}
+  .store-row>.store-addr,.store-row>.store-hours{grid-column:1/-1;display:flex;gap:8px;border-top:1px solid #f1e9e7;padding-top:8px;font-size:.9rem}
+  .store-icon{display:block;color:#a32128;margin-top:2px}
+}
+@media(max-width:360px){#storeChips{margin-inline:-14px;padding-inline:14px}}

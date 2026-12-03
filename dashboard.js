@@ -1,5 +1,5 @@
 const PAGE_INFO = {
-  home:['主畫面','主畫面'], staff:['員工資料管理','人事'], health:['員工體檢管理','人事'], coupons:['優惠券查詢','營運'],
+  home:['主畫面','主畫面'], staff:['員工資料管理','人事'], health:['員工體檢管理','人事'], coupons:['優惠券查詢','營運'], restaurants:['餐廳資料','營運'],
   delivery:['外送訂單','PMS 營運'], sales:['銷售報表','PMS 營運'], product:['產品管理','PMS 營運'],
 };
 const PMS_PAGES = ['delivery','sales','product'];
@@ -23,7 +23,7 @@ function showPage(page) {
   if (!window.PMSHost.canLeave(page)) return;
   setMenu(false);
   window.PMSHost.showPage(page);
-  $('homePage').hidden = page !== 'home'; $('dashboard').hidden = page !== 'health'; $('couponPage').hidden = page !== 'coupons';
+  $('homePage').hidden = page !== 'home'; $('dashboard').hidden = page !== 'health'; $('couponPage').hidden = page !== 'coupons'; $('restaurantPage').hidden = page !== 'restaurants';
   $('staffPage').hidden = page !== 'staff'; $('hrSwitch').hidden = !HR_PAGES.includes(page);
   $('add').hidden = !HR_PAGES.includes(page);
   currentPage = page;
@@ -37,6 +37,7 @@ function showPage(page) {
   });
   if (page === 'staff') renderStaff();
   if (page === 'home') { renderHome(); if (!couponLoaded && !coupons.length) { couponLoaded = true; refreshCoupons(); } }
+  if (page === 'restaurants') window.Restaurants?.show();
   if (page === 'coupons' && !couponLoaded) { couponLoaded = true; refreshCoupons(); }
   window.scrollTo(0, 0);
 }

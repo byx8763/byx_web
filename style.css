@@ -309,3 +309,21 @@ dialog::backdrop{background:#2b121299}
   .store-icon{display:block;color:#a32128;margin-top:2px}
 }
 @media(max-width:360px){#storeChips{margin-inline:-14px;padding-inline:14px}}
+.store-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px}
+.store-bar .store-count{margin:0}
+.view-switch{display:inline-flex;background:#f3eceb;border-radius:10px;padding:3px;flex:none}
+.view-switch button{display:inline-flex;align-items:center;gap:6px;background:transparent;color:#5f5655;padding:7px 14px;font-weight:600;border-radius:8px}
+.view-switch button:hover{background:#ecdfdd}
+.view-switch button[aria-pressed=true]{background:#fff;color:#a32128;box-shadow:0 1px 3px #2a0a0a22}
+.store-map{height:min(560px,70vh);margin-top:12px;border:1px solid #eadfdd;border-radius:12px;overflow:hidden;background:#eef0ec;z-index:0}
+.store-locate{display:inline-flex;align-items:center;gap:3px;font-size:.82rem;font-weight:500;padding:2px 4px;margin:4px 0 0 10px}
+.store-pop strong{display:block;font-size:.95rem;margin-bottom:2px}
+.store-pop .status{margin:0 0 0 4px}
+.store-pop p{margin:8px 0;line-height:1.45}
+.store-pop .store-hour-list{font-size:.85rem}
+.leaflet-container .store-pop a{display:inline-block;margin-top:8px;color:#a32128;font-weight:600}
+.leaflet-container{font:inherit}
+@media(max-width:800px){
+  .store-map{height:calc(100dvh - 260px);min-height:340px}
+  .store-locate{min-height:36px}
+}

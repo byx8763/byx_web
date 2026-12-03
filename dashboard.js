@@ -1,8 +1,10 @@
 const PAGE_INFO = {
-  home:['主畫面','主畫面'], health:['員工體檢管理','人事'], coupons:['優惠券查詢','營運'],
+  home:['主畫面','主畫面'], staff:['員工資料管理','人事'], health:['員工體檢管理','人事'], coupons:['優惠券查詢','營運'],
   delivery:['外送訂單','PMS 營運'], sales:['銷售報表','PMS 營運'], product:['產品管理','PMS 營運'],
 };
 const PMS_PAGES = ['delivery','sales','product'];
+const HR_PAGES = ['staff','health'];
+let currentPage = 'home';
 const mobileNav = window.matchMedia('(max-width: 800px)');
 
 /* ---------- 手機側欄（抽屜） ---------- */
@@ -22,15 +24,18 @@ function showPage(page) {
   setMenu(false);
   window.PMSHost.showPage(page);
   $('homePage').hidden = page !== 'home'; $('dashboard').hidden = page !== 'health'; $('couponPage').hidden = page !== 'coupons';
-  $('add').hidden = page !== 'health';
+  $('staffPage').hidden = page !== 'staff'; $('hrSwitch').hidden = !HR_PAGES.includes(page);
+  $('add').hidden = !HR_PAGES.includes(page);
+  currentPage = page;
   const [title, crumb] = PAGE_INFO[page];
   $('pageTitle').textContent = page === 'home' ? homeGreeting() : title; $('pageCrumb').textContent = crumb;
   document.title = `${title}｜管理平台`;
   document.querySelectorAll('[data-page]').forEach(b => {
-    const on = b.dataset.page === page || (b.dataset.tabGroup === 'pms' && PMS_PAGES.includes(page));
+    const on = b.dataset.page === page || (b.dataset.tabGroup === 'pms' && PMS_PAGES.includes(page)) || (b.dataset.tabGroup === 'hr' && HR_PAGES.includes(page));
     b.classList.toggle('active', on);
     if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
+  if (page === 'staff') renderStaff();
   if (page === 'home') { renderHome(); if (!couponLoaded && !coupons.length) { couponLoaded = true; refreshCoupons(); } }
   if (page === 'coupons' && !couponLoaded) { couponLoaded = true; refreshCoupons(); }
   window.scrollTo(0, 0);
@@ -63,10 +68,14 @@ function renderHome() {
   $('kpiOverdue').textContent = overdue; $('kpiSoon').textContent = soon;
   $('kpiOverdueNote').textContent = overdue ? `人，最久約 ${longest} 天` : '人';
   items.sort((a,b) => a.deadline - b.deadline);
-  $('homeReminders').innerHTML = items.length ? items.map(({e,type,result}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${type}</strong><small>到期日：${escapeText(result.text)}</small></span><span class="status ${result.state}">${escapeText(result.label)}</span></button>`).join('') : '<p class="empty">目前沒有體檢提醒。</p>';
+  const training = trainingReminders();
+  $('homeReminders').innerHTML = items.length + training.length ? items.map(({e,type,result}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${type}</strong><small>到期日：${escapeText(result.text)}</small></span><span class="status ${result.state}">${escapeText(result.label)}</span></button>`).join('') +
+    training.map(({e,label,rule}) => `<button type="button" class="reminder" data-staff-remind="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${label}</strong><small>${escapeText(rule)}</small></span><span class="status overdue">訓練未完成</span></button>`).join('') : '<p class="empty">目前沒有待處理事項。</p>';
   renderCouponKpi();
 }
 $('homeReminders').addEventListener('click', event => {
+  const remind = event.target.closest('[data-staff-remind]');
+  if (remind) { const e = employees.find(x => String(x.id) === remind.dataset.staffRemind); showPage('staff'); if (e) openStaffEditor(e); return; }
   const button = event.target.closest('[data-employee]'); if (!button) return;
   const e = employees.find(x => String(x.id) === button.dataset.employee); if (!e) return;
   setDueFilter('all'); showPage('health'); openEditor(e);

@@ -2,7 +2,7 @@
 (() => {
   const DAYS = ['一','二','三','四','五','六','日'];
   const filters = new Set();
-  const DATA_URL = new URL('stores.json?v=20261203', document.currentScript.src);
+  const DATA_URL = new URL('stores.json?v=map20261203', document.currentScript.src);
   const BASE = new URL('../', document.currentScript.src);
   let stores = [], loading = null, view = 'list', current = [];
   let map = null, markerLayer = null, leafletLoading = null, markers = new Map();

@@ -2,7 +2,7 @@
 (() => {
   const DAYS = ['一','二','三','四','五','六','日'];
   const filters = new Set();
-  const DATA_URL = new URL('stores.json?v=map20261203', document.currentScript.src);
+  const DATA_URL = new URL('stores.json?v=rating20261203', document.currentScript.src);
   const BASE = new URL('../', document.currentScript.src);
   let stores = [], loading = null, view = 'list', current = [];
   let map = null, markerLayer = null, leafletLoading = null, markers = new Map();
@@ -30,6 +30,7 @@
   const TESTS = {open: (s, now) => isOpen(s, now), breakfast: s => s.breakfast, driveThru: s => s.driveThru, varies: s => new Set(s.hours).size > 1};
   const telHref = p => /^0\d{1,2}-\d{3,4}-\d{3,4}$/.test(p || '') ? 'tel:+886' + p.slice(1).replace(/-/g, '') : '';
   const phoneLink = s => { const t = telHref(s.phone); return t ? `<a class="store-tel" href="${t}"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg>${esc(s.phone)}</a>` : ''; };
+  const ratingHtml = s => Number.isFinite(s.rating) ? `<span class="store-rating" title="Google 評分"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>${s.rating.toFixed(1)}<small>${Number(s.reviews || 0).toLocaleString('zh-TW')} 則評論</small></span>` : '';
   const safeMap = url => /^https:\/\/maps\.google\.com\/\?cid=\d+$/.test(url) ? url : '';
   const tags = s => (s.breakfast || s.driveThru) ? `<div class="store-tags">${s.breakfast ? '<span class="store-tag breakfast">供應早餐</span>' : ''}${s.driveThru ? '<span class="store-tag drive">點餐車道</span>' : ''}</div>` : '';
   const icon = id => `<svg class="i store-icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -37,7 +38,7 @@
   const hourLines = s => groups(s.hours).map(([d, t]) => `<div><span>${esc(d)}</span><span>${esc(t)}</span></div>`).join('');
   const popupHtml = (s, now) => {
     const open = isOpen(s, now), link = safeMap(s.map);
-    return `<div class="store-pop"><strong>${esc(s.name)}</strong><span class="store-code">${esc(s.id)}</span> <span class="status ${open ? 'open' : 'overdue'}">${open ? '營業中' : '已打烊'}</span><p>${esc(s.address)}</p>${s.phone ? `<p>${phoneLink(s)}</p>` : ''}<div class="store-hour-list">${hourLines(s)}</div>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">在 Google 地圖開啟</a>` : ''}</div>`;
+    return `<div class="store-pop"><strong>${esc(s.name)}</strong><span class="store-code">${esc(s.id)}</span> <span class="status ${open ? 'open' : 'overdue'}">${open ? '營業中' : '已打烊'}</span>${ratingHtml(s) ? `<div>${ratingHtml(s)}</div>` : ''}<p>${esc(s.address)}</p>${s.phone ? `<p>${phoneLink(s)}</p>` : ''}<div class="store-hour-list">${hourLines(s)}</div>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">在 Google 地圖開啟</a>` : ''}</div>`;
   };
 
   // Leaflet 放在 vendor/leaflet，第一次切到地圖時才載入。
@@ -99,8 +100,8 @@
     el('storeRows').innerHTML = list.map(s => {
       const open = isOpen(s, now), map = safeMap(s.map);
       return `<div class="store-row" role="row">
-<div class="store-id" role="cell"><span class="store-code">${esc(s.id)}</span><span class="store-name">${esc(s.name)}</span>${tags(s)}</div>
-<div class="store-name-col" role="cell"><div class="store-name">${esc(s.name)}</div>${phoneLink(s)}${tags(s)}</div>
+<div class="store-id" role="cell"><span class="store-code">${esc(s.id)}</span><span class="store-name">${esc(s.name)}</span>${ratingHtml(s)}${tags(s)}</div>
+<div class="store-name-col" role="cell"><div class="store-name">${esc(s.name)}</div>${ratingHtml(s)}${phoneLink(s)}${tags(s)}</div>
 ${s.phone ? `<div class="store-phone">${icon('phone')}${phoneLink(s)}</div>` : ''}
 <div class="store-addr" role="cell">${icon('pin')}<div>${esc(s.address)}${map ? `<br><a href="${esc(map)}" target="_blank" rel="noopener noreferrer"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg>Google 地圖</a>` : ''}${Number.isFinite(s.lat) ? `<button type="button" class="link store-locate" data-store-locate="${esc(s.id)}"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>在地圖上看</button>` : ''}</div></div>
 <div class="store-hours" role="cell">${icon('clock')}<div class="store-hour-list">${hourLines(s)}</div></div>

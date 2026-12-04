@@ -143,21 +143,45 @@ async function backend(path, method='GET', body) {
   if (!response.ok) throw new Error(data.error||'資料服務發生錯誤');
   return data;
 }
+/* ---------- 可瀏覽頁面：管理員在帳號管理勾選；主畫面一律可看 ---------- */
+const GATED_PAGES = ['staff','health','coupons','restaurants','delivery','sales','product','revenue'];
+const PAGE_GROUPS = {hr:['staff','health'], pms:['delivery','sales','product','revenue']};
+function canView(page) { return !GATED_PAGES.includes(page) || !!me.is_admin || !Array.isArray(me.pages) || me.pages.includes(page); }
+function applyPageAccess() {
+  // 用樣式隱藏沒有權限的選單、捷徑與主畫面卡片（含之後才產生的 PMS 選單）。
+  let style = document.getElementById('pageAccessStyle');
+  if (!style) { style = document.createElement('style'); style.id = 'pageAccessStyle'; document.head.append(style); }
+  const blocked = GATED_PAGES.filter(page => !canView(page));
+  style.textContent = blocked.map(page => `button[data-page="${page}"]:not([data-tab-group]),[data-go="${page}"]{display:none!important}`).join('\n')
+    + (PAGE_GROUPS.pms.every(page => blocked.includes(page)) ? '\n.pms-menu-label{display:none!important}' : '')
+    + (PAGE_GROUPS.hr.every(page => blocked.includes(page)) ? '\n.home-grid>section:first-child{display:none!important}' : '');
+  // 手機底部分頁：指向同組第一個可看的頁面，整組都不能看就隱藏。
+  document.querySelectorAll('button[data-tab-group]').forEach(button => {
+    const first = (PAGE_GROUPS[button.dataset.tabGroup] || []).find(canView);
+    button.hidden = !first; if (first) button.dataset.page = first;
+  });
+  if (typeof currentPage !== 'undefined' && !canView(currentPage)) showPage('home');
+}
+
 async function loadMe() {
   try {
     if (authMode === 'azure') { const data=await api('/me'); if (data) me={...ADMIN_ME, ...data}; }
     else {
       const {data:user}=await client.auth.getUser(); const uid=user?.user?.id;
-      const {data,error}=await client.from('accounts').select('email,display_name,is_admin,reports_own_stores_only,disabled,account_stores(store_code)').eq('supabase_user_id',uid).maybeSingle();
+      const query = cols => client.from('accounts').select(cols+',account_stores(store_code)').eq('supabase_user_id',uid).maybeSingle();
+      let {data,error}=await query('email,display_name,is_admin,reports_own_stores_only,disabled,pages');
+      // 資料庫還沒有「可瀏覽頁面」欄位時，照舊讀取（視為可看全部頁面）。
+      if (error?.code === '42703') ({data,error}=await query('email,display_name,is_admin,reports_own_stores_only,disabled'));
       if (error) { if (['42P01','PGRST205'].includes(error.code)) me={...ADMIN_ME}; else throw error; }
       else if (!data || data.disabled) me={is_admin:false, stores:[], reports_own_stores_only:true, email:user?.user?.email||'', display_name:'', missing:true};
       else me={...data, stores:(data.account_stores||[]).map(s=>s.store_code).sort()};
     }
   } catch (e) { if (authMode === 'azure' && /404|找不到/.test(e.message)) me={...ADMIN_ME}; else throw e; }
   window.Accounts?.applyMe(me);
+  applyPageAccess();
   showAccount();
 }
-async function load() { await loadMe(); const data=await employeeStore.list(); if (!data) return; employees=data; if (me.missing) notice('這個帳號還沒有設定所屬店，請聯絡管理員。'); renderStoreFilters(); render(); renderStaff(); renderHome(); }
+async function load() { await loadMe(); const data=(canView('staff')||canView('health')) ? await employeeStore.list() : []; if (!data) return; employees=data; if (me.missing) notice('這個帳號還沒有設定所屬店，請聯絡管理員。'); renderStoreFilters(); render(); renderStaff(); renderHome(); }
 function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage('home'); } else { $('dashboard').hidden=true; $('staffPage').hidden=true; $('accountsPage').hidden=true; $('loginsPage').hidden=true; window.LoginRecords?.reset(); $('hrSwitch').hidden=true; $('homePage').hidden=true; $('couponPage').hidden=true; $('restaurantPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; document.title='管理平台'; } }
 // 側欄底部顯示目前登入的帳號與權限。
 async function showAccount() {
@@ -217,3 +241,14 @@ $('rows').onclick=async event=>{const id=event.target.dataset.edit||event.target
 $('employeeForm').onsubmit=async event=>{event.preventDefault();notice('');const f=event.target;const row={name:f.elements.name.value.trim(),employee_number:f.elements.employee_number.value.trim(),age_at_entry:Number(f.elements.age.value),age_entry_year:new Date().getFullYear(),labor_exam_date:f.elements.labor_exam_date.value||null,food_exam_date:f.elements.food_exam_date.value||null,store_code:f.elements.store_code.value||null};if(!me.is_admin&&!row.store_code){notice('請選擇所屬店。');return;}if(!row.name||!row.employee_number){notice('姓名與員工編號不可空白。');return;}try{const id=$('recordId').value;if(id)await employeeStore.update(id,row);else await employeeStore.create(row);$('editor').close();await load();}catch(e){notice('儲存失敗：'+e.message);}};
 $('search').oninput=render;
 document.querySelectorAll('[data-due]').forEach(b=>b.addEventListener('click',()=>setDueFilter(b.dataset.due)));
+
+/* ---------- 密碼欄的眼睛按鍵：切換暗碼／明碼 ---------- */
+function setPasswordVisible(button, on) {
+  const input = button.closest('.pw-row')?.querySelector('input'); if (!input) return;
+  input.type = on ? 'text' : 'password';
+  button.setAttribute('aria-pressed', String(on));
+  button.setAttribute('aria-label', on ? '隱藏密碼' : '顯示密碼');
+  button.querySelector('use')?.setAttribute('href', on ? '#i-eye-off' : '#i-eye');
+}
+window.setPasswordVisible = setPasswordVisible;
+document.addEventListener('click', event => { const button = event.target.closest('[data-pw-toggle]'); if (!button) return; event.preventDefault(); setPasswordVisible(button, button.getAttribute('aria-pressed') !== 'true'); });

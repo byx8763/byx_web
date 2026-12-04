@@ -20,6 +20,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') setM
 mobileNav.addEventListener('change', () => setMenu(false));
 
 function showPage(page) {
+  if (!canView(page)) page = 'home';
   if (!window.PMSHost.canLeave(page)) return;
   setMenu(false);
   window.PMSHost.showPage(page);

@@ -350,7 +350,10 @@ dialog::backdrop{background:#2b121299}
 dialog.wide{width:min(620px,calc(100% - 32px))}
 .pw-row{display:flex;gap:8px;align-items:center}
 .pw-row input{font-family:ui-monospace,Consolas,monospace}
-.pw-row button{margin-top:7px;white-space:nowrap}
+.pw-row{position:relative}
+.pw-row input{flex:1;padding-right:44px}
+.pw-row .pw-eye{position:absolute;width:auto;min-height:0;right:4px;top:calc(50% + 3.5px);transform:translateY(-50%);margin:0;padding:4px 6px;font-size:1rem}
+.pw-row .pw-eye .i{width:20px;height:20px}
 #acctStoreSearch{margin-top:8px}
 .picked{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .picked:empty{display:none}

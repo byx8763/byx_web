@@ -217,3 +217,14 @@ $('rows').onclick=async event=>{const id=event.target.dataset.edit||event.target
 $('employeeForm').onsubmit=async event=>{event.preventDefault();notice('');const f=event.target;const row={name:f.elements.name.value.trim(),employee_number:f.elements.employee_number.value.trim(),age_at_entry:Number(f.elements.age.value),age_entry_year:new Date().getFullYear(),labor_exam_date:f.elements.labor_exam_date.value||null,food_exam_date:f.elements.food_exam_date.value||null,store_code:f.elements.store_code.value||null};if(!me.is_admin&&!row.store_code){notice('請選擇所屬店。');return;}if(!row.name||!row.employee_number){notice('姓名與員工編號不可空白。');return;}try{const id=$('recordId').value;if(id)await employeeStore.update(id,row);else await employeeStore.create(row);$('editor').close();await load();}catch(e){notice('儲存失敗：'+e.message);}};
 $('search').oninput=render;
 document.querySelectorAll('[data-due]').forEach(b=>b.addEventListener('click',()=>setDueFilter(b.dataset.due)));
+
+/* ---------- 密碼欄的眼睛按鍵：切換暗碼／明碼 ---------- */
+function setPasswordVisible(button, on) {
+  const input = button.closest('.pw-row')?.querySelector('input'); if (!input) return;
+  input.type = on ? 'text' : 'password';
+  button.setAttribute('aria-pressed', String(on));
+  button.setAttribute('aria-label', on ? '隱藏密碼' : '顯示密碼');
+  button.querySelector('use')?.setAttribute('href', on ? '#i-eye-off' : '#i-eye');
+}
+window.setPasswordVisible = setPasswordVisible;
+document.addEventListener('click', event => { const button = event.target.closest('[data-pw-toggle]'); if (!button) return; event.preventDefault(); setPasswordVisible(button, button.getAttribute('aria-pressed') !== 'true'); });

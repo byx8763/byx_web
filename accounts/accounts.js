@@ -83,8 +83,7 @@
   $('acctStoreList').addEventListener('change', event => { const box = event.target.closest('input[type=checkbox]'); if (!box) return; if (box.checked) picked.add(box.value); else picked.delete(box.value); renderPicker(); });
   $('acctPicked').addEventListener('click', event => { const b = event.target.closest('[data-unpick]'); if (!b) return; picked.delete(b.dataset.unpick); renderPicker(); });
   // 密碼預設隱藏，按「顯示」才看得到；每次開啟編輯視窗都會重新隱藏。
-  function showPassword(on) { const input = $('acctForm').elements.password; input.type = on ? 'text' : 'password'; $('acctPwToggle').textContent = on ? '隱藏' : '顯示'; $('acctPwToggle').setAttribute('aria-pressed', String(on)); }
-  $('acctPwToggle').onclick = () => showPassword($('acctForm').elements.password.type === 'password');
+  const showPassword = on => window.setPasswordVisible?.($('acctPwToggle'), on);
   $('acctRows').addEventListener('click', event => { const b = event.target.closest('[data-acct-edit]'); if (!b) return; const a = accounts.find(x => x.id === b.dataset.acctEdit); if (a) openEditor(a); });
   $('acctClose').onclick = $('acctCancel').onclick = () => { $('acctForm').elements.password.value = ''; $('acctEditor').close(); };
 

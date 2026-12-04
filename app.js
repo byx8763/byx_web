@@ -70,16 +70,16 @@ function setLoginMode(mode, reason) {
   $('loginForm').hidden = mode !== 'supabase';
   $('azureLoginForm').hidden = mode !== 'azure';
   $('loginHint').textContent = reason || (mode === 'azure' ? '前往安全登入頁面，使用你的管理系統帳號和密碼。' : '請使用你的帳號登入。');
-  $('switchLogin').textContent = mode === 'azure' ? '改用電子郵件密碼登入' : '改用 Azure 安全登入';
+  $('switchLogin').textContent = mode === 'azure' ? '改用電子郵件密碼登入' : '公司登入';
   $('switchLogin').dataset.target = mode === 'azure' ? 'supabase' : 'azure';
 }
 async function azureLogin() {
-  if (!identity) throw new Error('Azure 登入服務無法使用' + (azureInitError ? '：' + azureInitError : ''));
+  if (!identity) throw new Error('公司登入服務無法使用' + (azureInitError ? '：' + azureInitError : ''));
   await identity.loginRedirect({scopes:[window.AZURE_SITE_CONFIG.apiScope]});
 }
 async function switchToAzure(reason, redirect) {
   setLoginMode('azure', reason);
-  if (redirect) { notice(reason + ' 正在前往 Azure 登入頁面…'); try { await azureLogin(); } catch (e) { notice('登入失敗：' + e.message); } }
+  if (redirect) { notice(reason + ' 正在前往公司登入頁面…'); try { await azureLogin(); } catch (e) { notice('登入失敗：' + e.message); } }
 }
 
 /* ---------- Supabase 登入 ---------- */
@@ -159,7 +159,7 @@ async function loadMe() {
 }
 async function load() { await loadMe(); const data=await employeeStore.list(); if (!data) return; employees=data; if (me.missing) notice('這個帳號還沒有設定所屬店，請聯絡管理員。'); renderStoreFilters(); render(); renderStaff(); renderHome(); }
 function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage('home'); } else { $('dashboard').hidden=true; $('staffPage').hidden=true; $('accountsPage').hidden=true; $('loginsPage').hidden=true; window.LoginRecords?.reset(); $('hrSwitch').hidden=true; $('homePage').hidden=true; $('couponPage').hidden=true; $('restaurantPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; document.title='管理平台'; } }
-// 側欄底部顯示目前登入的帳號與登入方式。
+// 側欄底部顯示目前登入的帳號與權限。
 async function showAccount() {
   let name = '';
   try {
@@ -171,7 +171,7 @@ async function showAccount() {
   $('accountName').title = name;
   $('accountAvatar').textContent = (name.trim()[0] || '管').toUpperCase();
   const role = me.is_admin ? '管理員' : (me.stores||[]).map(code=>window.StoreDirectory?.shortName(code)||code).join('、') || '未設定店';
-  $('accountMode').textContent = (authMode === 'azure' ? 'Azure 登入' : 'Supabase 登入') + ' · ' + role;
+  $('accountMode').textContent = role;
 }
 
 async function start() {
@@ -190,14 +190,14 @@ async function start() {
       }
     }
   } catch (e) { notice(e.message); }
-  if (!authMode && (!window.supabase || !await supabaseReachable())) await switchToAzure('Supabase 登入目前無法回應，已切換為 Azure 安全登入。', false);
+  if (!authMode && (!window.supabase || !await supabaseReachable())) await switchToAzure('電子郵件登入目前無法回應，已切換為公司登入。', false);
 }
 
 $('loginForm').addEventListener('submit', async event => {
   event.preventDefault(); notice('');
   const button = event.target.querySelector('button[type=submit]'); button.disabled = true;
   try { await supabaseLogin($('email').value.trim(), $('password').value); $('password').value=''; authMode='supabase'; showLoggedIn(true); await load(); }
-  catch (e) { if (e instanceof SupabaseUnavailable) { $('password').value=''; await switchToAzure(e.message + '，已切換為 Azure 安全登入。', true); } else notice('登入或讀取失敗：' + e.message); }
+  catch (e) { if (e instanceof SupabaseUnavailable) { $('password').value=''; await switchToAzure(e.message + '，已切換為公司登入。', true); } else notice('登入或讀取失敗：' + e.message); }
   finally { button.disabled = false; }
 });
 $('azureLoginForm').addEventListener('submit', async event => { event.preventDefault(); notice(''); try { await azureLogin(); } catch (e) { notice('登入失敗：' + e.message); } });

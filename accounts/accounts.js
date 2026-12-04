@@ -33,6 +33,21 @@
     catch (e) { status('無法載入帳號：' + e.message); accounts = []; }
     renderList();
   }
+  // 可勾選的頁面（主畫面一律可看；帳號管理、登入紀錄只有管理員）。
+  const PAGE_CHOICES = [['staff','員工資料'],['health','員工體檢'],['coupons','優惠券查詢'],['restaurants','餐廳資料'],['delivery','外送訂單'],['sales','銷售報表'],['product','產品管理'],['revenue','營業額分析']];
+  const ALL_PAGES = PAGE_CHOICES.map(([key]) => key);
+  const effectivePages = a => Array.isArray(a?.pages) ? a.pages : ALL_PAGES;
+  function pagesText(a) {
+    if (a.is_admin) return '<span class="muted">全部</span>';
+    const pages = effectivePages(a);
+    if (pages.length === ALL_PAGES.length) return '全部';
+    if (!pages.length) return '<span class="unassigned">只有主畫面</span>';
+    return esc(PAGE_CHOICES.filter(([key]) => pages.includes(key)).map(([, label]) => label).join('、'));
+  }
+  function renderPages(pages, admin) {
+    $('acctPages').innerHTML = PAGE_CHOICES.map(([key, label]) => `<label class="check"><input type="checkbox" name="page" value="${key}"${pages.includes(key) ? ' checked' : ''}${admin ? ' disabled' : ''}>${label}</label>`).join('');
+    $('acctPageNote').textContent = admin ? '管理員可以看全部頁面' : '主畫面一律可看';
+  }
   function storeText(codes) { return codes.length ? codes.map(c => esc(window.StoreDirectory.shortName(c))).join('、') : '<span class="muted">—</span>'; }
   function renderList() {
     const term = $('acctSearch').value.trim().toLowerCase();
@@ -44,6 +59,7 @@
       <td><strong>${esc(a.display_name || a.email)}</strong>${a.display_name ? `<small>${esc(a.email)}</small>` : ''}${!a.has_supabase || !a.has_azure ? `<small class="unassigned">只有 ${a.has_supabase ? 'Supabase' : 'Azure'} 登入</small>` : ''}</td>
       <td class="acct-stores">${a.is_admin ? '<span class="muted">全部店</span>' : storeText(a.stores)}</td>
       <td>${a.is_admin ? '<span class="badge admin">管理員</span>' : '<span class="badge">一般</span>'}</td>
+      <td class="acct-pages">${pagesText(a)}</td>
       <td>${a.is_admin || !a.reports_own_stores_only ? '全部店' : '只看所屬店'}</td>
       <td>${a.disabled ? '<span class="badge off">已停用</span>' : '<span class="badge on">啟用中</span>'}</td>
       <td><button type="button" class="link" data-acct-edit="${esc(a.id)}">編輯</button></td></tr>`).join('');
@@ -74,10 +90,12 @@
       f.elements.is_admin.checked = account.is_admin; f.elements.disabled.checked = account.disabled;
       f.elements.reports_own_stores_only.checked = account.reports_own_stores_only;
     }
+    renderPages(effectivePages(account), !!account?.is_admin);
     f.elements.password.value = ''; showPassword(false);
     renderPicker(); $('acctEditor').showModal();
   }
   $('acctAdd').onclick = () => openEditor(null);
+  $('acctForm').elements.is_admin.addEventListener('change', event => { const pages = [...document.querySelectorAll('#acctPages input:checked')].map(i => i.value); renderPages(pages, event.target.checked); });
   $('acctSearch').addEventListener('input', renderList);
   $('acctStoreSearch').addEventListener('input', renderPicker);
   $('acctStoreList').addEventListener('change', event => { const box = event.target.closest('input[type=checkbox]'); if (!box) return; if (box.checked) picked.add(box.value); else picked.delete(box.value); renderPicker(); });
@@ -93,6 +111,7 @@
     const password = f.elements.password.value.trim(), body = {
       display_name: f.elements.display_name.value.trim(), stores: [...picked].sort(),
       is_admin: f.elements.is_admin.checked, reports_own_stores_only: f.elements.reports_own_stores_only.checked,
+      pages: [...document.querySelectorAll('#acctPages input:checked')].map(i => i.value),
     };
     if (!editing) body.email = f.elements.email.value.trim();
     if (password || !editing) { if (!passwordOk(password)) { error.textContent = '密碼至少 8 碼，且要包含大寫、小寫、數字、符號其中三種，不能有空白。'; return; } body.password = password; }
@@ -104,6 +123,7 @@
         // 只送有變更的欄位，避免不必要地動到登入服務。
         for (const key of ['display_name', 'is_admin', 'reports_own_stores_only', 'disabled']) if (body[key] === editing[key] || (key === 'display_name' && body[key] === (editing[key] || ''))) delete body[key];
         if (JSON.stringify(body.stores) === JSON.stringify([...editing.stores].sort())) delete body.stores;
+        if (f.elements.is_admin.checked || JSON.stringify(body.pages) === JSON.stringify(ALL_PAGES.filter(p => effectivePages(editing).includes(p)))) delete body.pages;
         if (Object.keys(body).length) await backend(`/accounts/${encodeURIComponent(editing.id)}`, 'PUT', body);
       } else await backend('/accounts', 'POST', body);
       $('acctEditor').close();

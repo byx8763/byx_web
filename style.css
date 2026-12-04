@@ -384,3 +384,6 @@ label.check{display:flex;align-items:center;gap:10px;font-weight:500}
 .unknown-account{color:#b97912}
 @media(max-width:800px){.login-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.login-filters .grow{grid-column:1/-1}}
 @media(max-width:800px){#loginsPage .section-head{flex-direction:column;align-items:stretch}#loginsPage .head-buttons button{flex:1;justify-content:center}}
+.page-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:2px 12px;border:1px solid #eadfdd;border-radius:9px;margin-top:8px;padding:6px 10px}
+.page-pick label.check{margin:0;padding:6px 0}
+.acct-pages{max-width:220px}

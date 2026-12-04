@@ -27,6 +27,8 @@ export function createContext(root,host){
    if(!path?.startsWith('/api/'))throw Error('不支援的資料請求');
    options.signal?.throwIfAborted();const data=await host.request('/pms/'+path.slice(5));controller.signal.throwIfAborted();options.signal?.throwIfAborted();return Response.json(data);
   },
+  // Pages that read and write their own backend data (GET / PUT / DELETE through the host's allowlist).
+  async request(path,options={}){controller.signal.throwIfAborted();const data=await host.request(path,options);controller.signal.throwIfAborted();return data;},
   async prepare(useSettings){if(!useSettings)return;const bar=document.createElement('div');bar.className='pms-settings';bar.innerHTML='<strong>帳號設定</strong><span role="status" aria-live="polite">正在還原帳號設定…</span><button type="button" hidden>重試</button>';root.prepend(bar);status=bar.querySelector('span');button=bar.querySelector('button');button.onclick=()=>settings.flush();await settings.load();controller.signal.throwIfAborted();paint();},
   bindPreferences(key,ids){let saved={};try{saved=JSON.parse(settings.storage.getItem(key))||{};}catch{}
    for(const id of ids){const element=root.getElementById(id);if(!element)continue;if(typeof saved[id]==='string'){element.value=saved[id];element.dispatchEvent(new Event('change',{bubbles:true}));}element.addEventListener('change',()=>{saved[id]=element.value;settings.storage.setItem(key,JSON.stringify(saved));});}

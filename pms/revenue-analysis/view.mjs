@@ -1,0 +1,306 @@
+// 營業額分析：讀取 Azure 定時抓取並存進資料庫的營業額（每天 4 次：下午 4 點、打烊前 10 分、打烊時、打烊後 10 分）。
+// 與「銷售報表」分開；這頁不直接問 PMS。
+const CSS = `
+:host{display:block;font-family:"Segoe UI","Microsoft JhengHei",sans-serif;color:#17313b;font-size:16px;min-width:0}
+*{box-sizing:border-box}
+h2{font-size:19px;margin:0}h3{font-size:16px;margin:18px 0 10px}
+p{color:#526d77;line-height:1.7;margin:8px 0}
+.panel{background:#fff;border:1px solid #d9e4e7;border-radius:14px;padding:22px;margin-top:20px}
+.panel:first-child{margin-top:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label{font-size:14px;font-weight:600;color:#46616c}
+input,select,button{font:inherit;min-height:42px;border-radius:8px;padding:8px 12px}
+input,select{border:1px solid #b9cdd3;background:#fff;color:#17313b}
+button{cursor:pointer;border:0;background:#087e70;color:#fff;font-weight:600}
+button:hover{background:#05685c}button:disabled{opacity:.5;cursor:wait}
+button.secondary{background:#e8f2f2;color:#175a5a}button.secondary:hover{background:#d6e8e9}
+button.danger{background:#fff0eb;color:#9c3e2b}
+button.link{background:none;color:#087e70;padding:4px 6px;min-height:0;text-decoration:underline}
+:focus-visible{outline:3px solid #41b4ab;outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
+.card{background:#fff;border:1px solid #d9e4e7;border-top:3px solid #087e70;border-radius:12px;padding:16px 18px}
+.card span{font-size:14px;color:#526d77}.card strong{display:block;font-size:26px;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+.card small{color:#526d77;font-size:13px}
+.card.warn{border-top-color:#cc7044}
+.status{background:#e2f1ed;color:#165e51;padding:12px 16px;border-radius:9px;margin-top:14px;font-size:14px;line-height:1.6}
+.status.error{background:#fff0eb;color:#9c3e2b}.status:empty{display:none}
+.wrap{overflow:auto;max-height:640px;border:1px solid #e3ecef;border-radius:10px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+th,td{padding:10px 12px;border-bottom:1px solid #e3ecef;text-align:right;font-variant-numeric:tabular-nums;vertical-align:top}
+th{position:sticky;top:0;background:#edf4f5;color:#46616c;z-index:1}
+th:first-child,td:first-child,td.left,th.left{text-align:left}
+tbody tr:hover{background:#f5faf9}tr.picked{background:#eaf5f2}
+.name{display:block;color:#526d77;font-size:12px;margin-top:2px}
+.badge{display:inline-block;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.ok{background:#e2f1ed;color:#165e51}.no{background:#fde8e3;color:#9c3e2b}.clr{background:#e8eefc;color:#33508f}
+.wait{background:#f1f3f4;color:#5b6b72}.retry{background:#fff4dc;color:#8a5a00}.zero{background:#f1f3f4;color:#5b6b72}
+.special{background:#fff4dc;color:#8a5a00}
+.cell small{display:block;color:#647c87;font-size:12px;margin-top:3px}
+.empty{text-align:center!important;color:#526d77;padding:36px!important}
+.negative{color:#b04c36}.positive{color:#087660}
+details.admin{margin-top:20px}
+details.admin>summary{cursor:pointer;font-weight:700;font-size:18px;padding:16px 22px;background:#fff;border:1px solid #d9e4e7;border-radius:14px;list-style:none}
+details.admin>summary::-webkit-details-marker{display:none}
+details.admin>summary:after{content:'展開';float:right;font-size:14px;color:#087e70;font-weight:600}
+details.admin[open]>summary:after{content:'收合'}
+.picker{max-height:320px;overflow:auto;border:1px solid #d9e4e7;border-radius:8px;margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.picker label{display:flex;gap:8px;align-items:center;font-weight:400;color:#17313b;padding:8px 12px;border-bottom:1px solid #eff3f4}
+.picker input{min-height:18px;width:18px;accent-color:#087e70}
+.form{display:grid;grid-template-columns:repeat(6,auto);gap:10px;align-items:end;justify-content:start}
+.form label{display:flex;flex-direction:column;gap:6px}
+.form .check{flex-direction:row;align-items:center;min-height:42px}
+.form .check input{min-height:18px;width:18px}
+.note{font-size:14px}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.form{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.panel{padding:16px}.card strong{font-size:22px}.form{grid-template-columns:1fr}.tools{width:100%}.tools input[type=date]{flex:1}}
+`;
+
+const POINTS = [['p16', '下午 4 點'], ['pre', '打烊前 10 分'], ['close', '打烊時'], ['after', '打烊後 10 分']];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => Number(v || 0).toLocaleString('zh-TW', { maximumFractionDigits: 0 });
+const money = v => 'NT$ ' + num(v);
+const pct = (a, b) => Number(b) ? (Number(a) / Number(b) * 100).toFixed(1) + '%' : '—';
+const hm = v => v == null ? '' : String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
+const clock = iso => iso ? new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso)) : '';
+const addDays = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+
+export async function mount(ctx) {
+  const { root, request, setTimeout, clearTimeout } = ctx;
+  root.innerHTML = `<style>${CSS}</style>
+  <section class="panel">
+    <div class="head"><h2>每日營業額</h2>
+      <div class="tools"><label for="day">日期</label><button id="prev" class="secondary" type="button" aria-label="前一天">‹</button><input id="day" type="date"><button id="next" class="secondary" type="button" aria-label="後一天">›</button>
+      <button id="reload" type="button">重新整理</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
+    <p class="note">每家店每天由系統自動抓 4 次：下午 4 點、打烊前 10 分、打烊時、打烊後 10 分。失敗會自動重試，3 次都失敗顯示「無資料」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
+    <div id="status" class="status" role="status" aria-live="polite">載入中…</div>
+    <div id="cards" class="cards"></div>
+  </section>
+  <section class="panel">
+    <div class="head"><h2>各店抓取狀況</h2></div>
+    <div class="wrap"><table><thead><tr><th>門市</th><th class="left">營業時間</th>${POINTS.map(([, t]) => `<th>${t}</th>`).join('')}<th>最終營業額</th><th>來客數</th><th>預算達成率</th><th>客單價</th><th></th></tr></thead><tbody id="stores"></tbody></table></div>
+  </section>
+  <section class="panel" id="detail-panel">
+    <div class="head"><h2>每小時明細</h2><div class="tools"><label for="detail-store">門市</label><select id="detail-store"></select></div></div>
+    <div class="wrap"><table><thead><tr><th>時段</th><th>營業額</th><th>來客數</th><th>客單價</th><th>預算</th><th>差異</th><th>達成率</th></tr></thead><tbody id="hours"></tbody></table></div>
+  </section>
+  <section class="panel">
+    <div class="head"><h2>期間彙總</h2>
+      <div class="tools"><label for="from">從</label><input id="from" type="date"><label for="to">到</label><input id="to" type="date"><button id="range-go" type="button">查詢</button>
+      <button id="export-range" class="secondary" type="button" disabled>匯出每日 CSV</button><button id="export-range-hours" class="secondary" type="button" disabled>匯出每小時 CSV</button></div></div>
+    <p class="note">最多 93 天，只計算已存進資料庫的日子。</p>
+    <div id="range-status" class="status" role="status" aria-live="polite"></div>
+    <div class="wrap"><table><thead><tr><th>門市</th><th>天數</th><th>營業額</th><th>來客數</th><th>預算</th><th>達成率</th><th>日平均</th><th>客單價</th></tr></thead><tbody id="range"><tr><td colspan="8" class="empty">選擇期間後按「查詢」。</td></tr></tbody></table></div>
+  </section>
+  <div id="admin"></div>`;
+  const $ = id => root.getElementById(id);
+
+  let stores = [], names = new Map(), view = null, rangeData = null, timer = null, admin = false, today = null;
+  const status = (text, error = false) => { $('status').textContent = text; $('status').className = 'status' + (error ? ' error' : ''); };
+
+  try { stores = await (await ctx.fetch('/api/stores')).json(); names = new Map(stores.map(s => [s.code, s.name])); }
+  catch { /* 店名只是顯示用，拿不到就只顯示店號 */ }
+  const label = code => `<strong>${esc(code)}</strong><span class="name">${esc(names.get(code) || '')}</span>`;
+
+  function pointCell(f) {
+    if (!f) return '<td class="cell"><span class="badge wait">—</span></td>';
+    const at = clock(f.fetched_at);
+    if (f.status === 'ok') return `<td class="cell"><span class="badge ok">成功</span><small>${money(f.sales_total)}</small><small>${at}${f.attempts > 1 ? ` · 第 ${f.attempts} 次` : ''}</small></td>`;
+    if (f.status === 'cleared') return `<td class="cell"><span class="badge clr">已清機</span><small>${at}</small></td>`;
+    if (f.status === 'zero') return `<td class="cell"><span class="badge zero">營業額 0</span><small>${at}</small></td>`;
+    if (f.status === 'no_data') return `<td class="cell"><span class="badge no">無資料</span><small title="${esc(f.last_error || '')}">${f.attempts} 次失敗</small></td>`;
+    if (f.attempts > 0) return `<td class="cell"><span class="badge retry">重試中</span><small title="${esc(f.last_error || '')}">已試 ${f.attempts} 次</small></td>`;
+    return `<td class="cell"><span class="badge wait">待抓</span><small>${clock(f.due_at)}</small></td>`;
+  }
+
+  function rows() {
+    if (!view) return [];
+    const codes = new Set([...view.selected, ...view.daily.map(d => d.rest_id), ...view.fetches.map(f => f.rest_id)]);
+    const weekly = new Map(view.weekly.map(w => [w.rest_id, w])), special = new Map(view.overrides.map(o => [o.rest_id, o]));
+    const daily = new Map(view.daily.map(d => [d.rest_id, d]));
+    return [...codes].sort().map(code => {
+      const o = special.get(code), w = weekly.get(code);
+      const hours = o ? (o.closed ? '公休' : `${hm(o.open_min)}–${hm(o.close_min)}`) : w && w.open_min != null ? `${hm(w.open_min)}–${hm(w.close_min)}` : '未設定';
+      return { code, hours, special: !!o, d: daily.get(code), f: Object.fromEntries(view.fetches.filter(f => f.rest_id === code).map(f => [f.point, f])) };
+    });
+  }
+
+  function render() {
+    const list = rows();
+    const withData = list.filter(r => r.d);
+    const sales = withData.reduce((n, r) => n + Number(r.d.sales_total), 0), tc = withData.reduce((n, r) => n + r.d.tc_total, 0);
+    const budget = withData.reduce((n, r) => n + Number(r.d.budget_sales), 0);
+    const noData = view ? view.fetches.filter(f => f.status === 'no_data').length : 0;
+    $('cards').innerHTML = `
+      <div class="card"><span>抓取門市</span><strong>${list.length}</strong><small>有資料 ${withData.length} 家</small></div>
+      <div class="card"><span>營業額合計</span><strong>${money(sales)}</strong><small>預算 ${money(budget)} · 達成 ${pct(sales, budget)}</small></div>
+      <div class="card"><span>來客數合計</span><strong>${num(tc)}</strong><small>客單價 ${tc ? money(sales / tc) : '—'}</small></div>
+      <div class="card${noData ? ' warn' : ''}"><span>無資料次數</span><strong>${noData}</strong><small>3 次重試都失敗的抓取</small></div>`;
+    $('stores').innerHTML = list.length ? list.map(r => `<tr data-code="${esc(r.code)}"${$('detail-store').value === r.code ? ' class="picked"' : ''}>
+      <td>${label(r.code)}</td><td class="left">${esc(r.hours)}${r.special ? ' <span class="badge special">特殊</span>' : ''}</td>
+      ${POINTS.map(([p]) => pointCell(r.f[p])).join('')}
+      <td>${r.d ? money(r.d.sales_total) : '—'}${r.d?.cleared_at ? '<small class="name">已清機</small>' : ''}</td><td>${r.d ? num(r.d.tc_total) : '—'}</td>
+      <td>${r.d ? pct(r.d.sales_total, r.d.budget_sales) : '—'}</td><td>${r.d && r.d.tc_total ? money(r.d.sales_total / r.d.tc_total) : '—'}</td>
+      <td><button class="link" type="button" data-detail="${esc(r.code)}">明細</button></td></tr>`).join('')
+      : `<tr><td colspan="11" class="empty">${admin ? '還沒有選擇要抓取的門市，請在下方「管理設定」勾選。' : '這天沒有營業額資料。'}</td></tr>`;
+    const current = $('detail-store').value;
+    $('detail-store').innerHTML = list.map(r => `<option value="${esc(r.code)}">${esc(r.code)} ${esc(names.get(r.code) || '')}</option>`).join('');
+    // 預設顯示第一家有資料的店。
+    $('detail-store').value = list.some(r => r.code === current) ? current : (list.find(r => r.d) || list[0])?.code || '';
+    renderHours();
+  }
+
+  function renderHours() {
+    const code = $('detail-store').value;
+    const hours = view ? view.hourly.filter(h => h.rest_id === code) : [];
+    if (!hours.length) { $('hours').innerHTML = `<tr><td colspan="7" class="empty">${code ? '這家店這天還沒有成功抓到的資料。' : '沒有門市。'}</td></tr>`; return; }
+    const total = { sales: 0, tc: 0, budget: 0 };
+    $('hours').innerHTML = hours.map(h => {
+      total.sales += Number(h.sales); total.tc += h.tc; total.budget += Number(h.budget_sales);
+      const diff = Number(h.sales) - Number(h.budget_sales);
+      return `<tr><td>${String(h.hour).padStart(2, '0')}:00–${String(h.hour + 1).padStart(2, '0')}:00</td><td>${money(h.sales)}</td><td>${num(h.tc)}</td><td>${h.tc ? money(h.sales / h.tc) : '—'}</td>
+        <td>${money(h.budget_sales)}</td><td class="${diff < 0 ? 'negative' : 'positive'}">${diff > 0 ? '+' : ''}${num(diff)}</td><td>${pct(h.sales, h.budget_sales)}</td></tr>`;
+    }).join('') + `<tr><td><strong>合計</strong></td><td><strong>${money(total.sales)}</strong></td><td><strong>${num(total.tc)}</strong></td><td>${total.tc ? money(total.sales / total.tc) : '—'}</td><td>${money(total.budget)}</td><td></td><td>${pct(total.sales, total.budget)}</td></tr>`;
+  }
+
+  async function load() {
+    clearTimeout(timer);
+    const day = $('day').value;
+    $('reload').disabled = true; status('載入中…');
+    try {
+      view = await request('/revenue/overview' + (day ? '?date=' + day : ''));
+      admin = !!view.admin; today = view.today;
+      if (!day) { $('day').value = view.date; $('to').value = view.date; $('from').value = addDays(view.date, -6); }
+      $('day').max = today;
+      render();
+      const last = view.fetches.map(f => f.fetched_at).filter(Boolean).sort().at(-1);
+      status(last ? `資料已更新，最近一次抓取在 ${clock(last)}。` : '這天還沒有抓取紀錄。');
+      if (admin && !$('admin').firstChild) mountAdmin();
+    } catch (error) { status('無法載入：' + error.message, true); }
+    finally {
+      $('reload').disabled = false;
+      // 看今天的資料時，每 5 分鐘自動更新一次。
+      if (view && view.date === today) timer = setTimeout(load, 300000);
+    }
+  }
+
+  function csv(rows, name) {
+    const text = '﻿' + rows.map(r => r.map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })); a.download = name + '.csv';
+    root.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const hourRow = (code, day, h) => [code, names.get(code) || '', day, String(h.hour).padStart(2, '0') + ':00', h.sales, h.tc, h.budget_sales, h.budget_tc];
+  const hourHead = ['店號', '門市', '日期', '時段', '營業額', '來客數', '預算營業額', '預算來客數'];
+
+  $('day').addEventListener('change', load);
+  $('prev').addEventListener('click', () => { if (!$('day').value) return; $('day').value = addDays($('day').value, -1); load(); });
+  $('next').addEventListener('click', () => { if (!$('day').value || $('day').value >= today) return; $('day').value = addDays($('day').value, 1); load(); });
+  $('reload').addEventListener('click', load);
+  $('detail-store').addEventListener('change', () => { render(); });
+  $('stores').addEventListener('click', e => { const b = e.target.closest('[data-detail]'); if (!b) return; $('detail-store').value = b.dataset.detail; render(); $('detail-panel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('export-day').addEventListener('click', () => { if (!view) return; csv([hourHead, ...view.hourly.map(h => hourRow(h.rest_id, view.date, h))], '營業額-每小時-' + view.date); });
+
+  $('range-go').addEventListener('click', async () => {
+    const from = $('from').value, to = $('to').value;
+    if (!from || !to || from > to) { $('range-status').textContent = '請選擇正確的期間。'; $('range-status').className = 'status error'; return; }
+    $('range-go').disabled = true; $('range-status').textContent = '查詢中…'; $('range-status').className = 'status';
+    try {
+      rangeData = { from, to, ...await request(`/revenue/range?from=${from}&to=${to}`) };
+      const by = new Map();
+      for (const d of rangeData.days) { const s = by.get(d.rest_id) || { days: 0, sales: 0, tc: 0, budget: 0 }; s.days++; s.sales += Number(d.sales_total); s.tc += d.tc_total; s.budget += Number(d.budget_sales); by.set(d.rest_id, s); }
+      $('range').innerHTML = by.size ? [...by].sort().map(([code, s]) => `<tr><td>${label(code)}</td><td>${s.days}</td><td>${money(s.sales)}</td><td>${num(s.tc)}</td><td>${money(s.budget)}</td><td>${pct(s.sales, s.budget)}</td><td>${money(s.sales / s.days)}</td><td>${s.tc ? money(s.sales / s.tc) : '—'}</td></tr>`).join('')
+        : '<tr><td colspan="8" class="empty">這段期間沒有資料。</td></tr>';
+      $('range-status').textContent = `${from} 到 ${to}，共 ${rangeData.days.length} 筆每日資料。`;
+      $('export-range').disabled = $('export-range-hours').disabled = !rangeData.days.length;
+    } catch (error) { $('range-status').textContent = '查詢失敗：' + error.message; $('range-status').className = 'status error'; }
+    finally { $('range-go').disabled = false; }
+  });
+  $('export-range').addEventListener('click', () => { if (!rangeData) return; csv([['店號', '門市', '日期', '營業額', '來客數', '預算營業額', '預算來客數', '達成率', '已清機'], ...rangeData.days.map(d => [d.rest_id, names.get(d.rest_id) || '', d.day, d.sales_total, d.tc_total, d.budget_sales, d.budget_tc, pct(d.sales_total, d.budget_sales), d.cleared ? '是' : ''])], `營業額-每日-${rangeData.from}_${rangeData.to}`); });
+  $('export-range-hours').addEventListener('click', async () => {
+    if (!rangeData) return;
+    $('export-range-hours').disabled = true;
+    try { const data = await request(`/revenue/range?from=${rangeData.from}&to=${rangeData.to}&hourly=1`); csv([hourHead, ...data.hourly.map(h => hourRow(h.rest_id, h.day, h))], `營業額-每小時-${rangeData.from}_${rangeData.to}`); }
+    catch (error) { $('range-status').textContent = '匯出失敗：' + error.message; $('range-status').className = 'status error'; }
+    finally { $('export-range-hours').disabled = false; }
+  });
+
+  /* ---------- 管理設定（只有管理員） ---------- */
+  function mountAdmin() {
+    $('admin').innerHTML = `<details class="admin"><summary>管理設定</summary>
+    <section class="panel"><div class="head"><h2>抓取門市</h2><div class="tools"><input id="store-search" placeholder="搜尋店號或名稱" aria-label="搜尋店號或名稱"><button id="pick-all" class="secondary" type="button">全選</button><button id="pick-none" class="secondary" type="button">全不選</button><button id="save-stores" type="button">儲存</button></div></div>
+      <p class="note">勾選的門市才會被抓取。新勾選的店從下一個抓取時間開始；今天已經過的抓取時間不會補抓。</p><div id="store-status" class="status" role="status" aria-live="polite"></div><div id="store-picker" class="picker"></div></section>
+    <section class="panel"><div class="head"><h2>特殊營業時間</h2></div>
+      <p class="note">設定某店某天的營業時間或公休，優先於每週固定時間。公休當天不抓取。</p>
+      <form id="override-form" class="form"><label>門市<select id="o-store" required></select></label><label>日期<input id="o-day" type="date" required></label>
+        <label class="check"><input id="o-closed" type="checkbox"> 公休</label><label>開店<input id="o-open" type="time" value="10:00"></label><label>打烊<input id="o-close" type="time" value="22:00"></label>
+        <label>備註<input id="o-note" maxlength="200" placeholder="例如：除夕提早打烊"></label><button type="submit">加入</button></form>
+      <p class="note">打烊時間是 24:00 的請填 00:00。</p>
+      <div id="override-status" class="status" role="status" aria-live="polite"></div>
+      <div class="wrap"><table><thead><tr><th>日期</th><th class="left">門市</th><th class="left">營業時間</th><th class="left">備註</th><th></th></tr></thead><tbody id="overrides"></tbody></table></div></section>
+    <section class="panel"><div class="head"><h2>原始資料打包檔</h2><button id="load-archives" class="secondary" type="button">重新整理</button></div>
+      <p class="note">每店每天只留一筆原始資料（最後一次成功且不是 0 的 PMS 回應）。每天台北凌晨 3:15 自動打包前一天的資料；資料庫內的原始資料保留 1 個月，打包檔可以隨時下載。</p>
+      <div id="archive-status" class="status" role="status" aria-live="polite"></div>
+      <div class="wrap"><table><thead><tr><th>日期</th><th>門市數</th><th>大小</th><th></th></tr></thead><tbody id="archives"></tbody></table></div></section></details>`;
+    let selected = new Set(), filter = '';
+    const say = (id, text, error = false) => { $(id).textContent = text; $(id).className = 'status' + (error ? ' error' : ''); };
+    const picker = () => {
+      const f = filter.toLowerCase();
+      $('store-picker').innerHTML = stores.filter(s => !f || s.code.toLowerCase().includes(f) || s.name.includes(filter)).map(s => `<label><input type="checkbox" value="${esc(s.code)}"${selected.has(s.code) ? ' checked' : ''}>${esc(s.code)} ${esc(s.name)}</label>`).join('') || '<p class="note" style="padding:12px">找不到門市。</p>';
+      say('store-status', `已勾選 ${selected.size} 家。`);
+    };
+    const overrides = list => {
+      $('overrides').innerHTML = list.length ? list.map(o => `<tr><td>${esc(o.day)}</td><td class="left">${label(o.rest_id)}</td><td class="left">${o.closed ? '公休' : `${hm(o.open_min)}–${hm(o.close_min)}`}</td><td class="left">${esc(o.note || '')}</td>
+        <td><button class="danger" type="button" data-del="${esc(o.rest_id)}|${esc(o.day)}">刪除</button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">沒有特殊營業時間。</td></tr>';
+    };
+    async function loadConfig() {
+      try { const c = await request('/revenue/config'); selected = new Set(c.stores); picker(); overrides(c.overrides); }
+      catch (error) { say('store-status', '無法載入設定：' + error.message, true); }
+    }
+    async function loadArchives() {
+      try {
+        const { archives } = await request('/revenue/archives');
+        $('archives').innerHTML = archives.length ? archives.map(a => `<tr><td>${esc(a.day)}</td><td>${num(a.stores)}</td><td>${kb(a.bytes)}</td><td><button class="link" type="button" data-archive="${esc(a.day)}">下載</button></td></tr>`).join('') : '<tr><td colspan="4" class="empty">還沒有打包檔。第一次會在明天凌晨產生。</td></tr>';
+        say('archive-status', '');
+      } catch (error) { say('archive-status', '無法載入打包檔：' + error.message, true); }
+    }
+    $('o-store').innerHTML = stores.map(s => `<option value="${esc(s.code)}">${esc(s.code)} ${esc(s.name)}</option>`).join('');
+    $('o-day').value = today; $('o-day').min = addDays(today, -7);
+    $('o-closed').addEventListener('change', () => { $('o-open').disabled = $('o-close').disabled = $('o-closed').checked; });
+    $('store-search').addEventListener('input', e => { filter = e.target.value.trim(); picker(); });
+    $('store-picker').addEventListener('change', e => { if (e.target.checked) selected.add(e.target.value); else selected.delete(e.target.value); say('store-status', `已勾選 ${selected.size} 家，按「儲存」後生效。`); });
+    $('pick-all').addEventListener('click', () => { const f = filter.toLowerCase(); stores.filter(s => !f || s.code.toLowerCase().includes(f) || s.name.includes(filter)).forEach(s => selected.add(s.code)); picker(); });
+    $('pick-none').addEventListener('click', () => { selected.clear(); picker(); });
+    $('save-stores').addEventListener('click', async () => {
+      $('save-stores').disabled = true; say('store-status', '儲存中…');
+      try { await request('/revenue/stores', { method: 'PUT', body: { stores: [...selected] } }); say('store-status', `已儲存，共 ${selected.size} 家。`); load(); }
+      catch (error) { say('store-status', '儲存失敗：' + error.message, true); }
+      finally { $('save-stores').disabled = false; }
+    });
+    $('override-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const close = $('o-close').value === '00:00' ? '24:00' : $('o-close').value;
+      const body = { rest_id: $('o-store').value, day: $('o-day').value, closed: $('o-closed').checked, open: $('o-open').value, close, note: $('o-note').value };
+      try { await request('/revenue/override', { method: 'PUT', body }); say('override-status', `已設定 ${body.rest_id} ${body.day}。`); $('o-note').value = ''; loadConfig(); if (body.day === $('day').value) load(); }
+      catch (error) { say('override-status', '設定失敗：' + error.message, true); }
+    });
+    $('overrides').addEventListener('click', async e => {
+      const b = e.target.closest('[data-del]'); if (!b) return;
+      const [code, day] = b.dataset.del.split('|');
+      b.disabled = true;
+      try { await request(`/revenue/override?rest_id=${encodeURIComponent(code)}&day=${encodeURIComponent(day)}`, { method: 'DELETE' }); say('override-status', `已刪除 ${code} ${day}。`); loadConfig(); if (day === $('day').value) load(); }
+      catch (error) { b.disabled = false; say('override-status', '刪除失敗：' + error.message, true); }
+    });
+    $('load-archives').addEventListener('click', loadArchives);
+    $('archives').addEventListener('click', async e => {
+      const b = e.target.closest('[data-archive]'); if (!b) return;
+      b.disabled = true;
+      try { const { url } = await request('/revenue/archive?date=' + encodeURIComponent(b.dataset.archive)); const a = document.createElement('a'); a.href = url; a.rel = 'noopener'; root.append(a); a.click(); a.remove(); }
+      catch (error) { say('archive-status', '下載失敗：' + error.message, true); }
+      finally { b.disabled = false; }
+    });
+    loadConfig(); loadArchives();
+  }
+
+  await load();
+}

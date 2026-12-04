@@ -58,15 +58,6 @@
     $('acctPicked').innerHTML = [...picked].sort().map(c => `<button type="button" data-unpick="${esc(c)}" aria-label="移除 ${esc(window.StoreDirectory.name(c))}">${esc(window.StoreDirectory.name(c))}</button>`).join('');
     $('acctStoreCount').textContent = picked.size ? `已選 ${picked.size} 間` : '';
   }
-  function generatePassword() {
-    const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789', '!@#$%*?'];
-    const random = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
-    const chars = sets.map(s => s[random(s.length)]);
-    const all = sets.join('');
-    while (chars.length < 12) chars.push(all[random(all.length)]);
-    for (let i = chars.length - 1; i > 0; i--) { const j = random(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
-    return chars.join('');
-  }
   const passwordOk = v => v.length >= 8 && v.length <= 256 && !/\s/.test(v) && [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(p => p.test(v)).length >= 3;
   function openEditor(account) {
     editing = account; const f = $('acctForm'); f.reset();
@@ -82,7 +73,8 @@
       f.elements.display_name.value = account.display_name || '';
       f.elements.is_admin.checked = account.is_admin; f.elements.disabled.checked = account.disabled;
       f.elements.reports_own_stores_only.checked = account.reports_own_stores_only;
-    } else f.elements.password.value = generatePassword();
+    }
+    f.elements.password.value = ''; showPassword(false);
     renderPicker(); $('acctEditor').showModal();
   }
   $('acctAdd').onclick = () => openEditor(null);
@@ -90,9 +82,11 @@
   $('acctStoreSearch').addEventListener('input', renderPicker);
   $('acctStoreList').addEventListener('change', event => { const box = event.target.closest('input[type=checkbox]'); if (!box) return; if (box.checked) picked.add(box.value); else picked.delete(box.value); renderPicker(); });
   $('acctPicked').addEventListener('click', event => { const b = event.target.closest('[data-unpick]'); if (!b) return; picked.delete(b.dataset.unpick); renderPicker(); });
-  $('acctGen').onclick = () => { $('acctForm').elements.password.value = generatePassword(); };
+  // 密碼預設隱藏，按「顯示」才看得到；每次開啟編輯視窗都會重新隱藏。
+  function showPassword(on) { const input = $('acctForm').elements.password; input.type = on ? 'text' : 'password'; $('acctPwToggle').textContent = on ? '隱藏' : '顯示'; $('acctPwToggle').setAttribute('aria-pressed', String(on)); }
+  $('acctPwToggle').onclick = () => showPassword($('acctForm').elements.password.type === 'password');
   $('acctRows').addEventListener('click', event => { const b = event.target.closest('[data-acct-edit]'); if (!b) return; const a = accounts.find(x => x.id === b.dataset.acctEdit); if (a) openEditor(a); });
-  $('acctClose').onclick = $('acctCancel').onclick = () => $('acctEditor').close();
+  $('acctClose').onclick = $('acctCancel').onclick = () => { $('acctForm').elements.password.value = ''; $('acctEditor').close(); };
 
   $('acctForm').onsubmit = async event => {
     event.preventDefault();
@@ -114,8 +108,8 @@
         if (Object.keys(body).length) await backend(`/accounts/${encodeURIComponent(editing.id)}`, 'PUT', body);
       } else await backend('/accounts', 'POST', body);
       $('acctEditor').close();
-      if (!editing) status(`已建立 ${body.email}，請把密碼告訴使用者：${password}`);
-      else status(password ? `已更新 ${editing.email}，新密碼：${password}` : `已更新 ${editing.email}`);
+      $('acctForm').elements.password.value = '';
+      status(editing ? `已更新 ${editing.email}` : `已建立 ${body.email}`);
       const message = $('acctStatus').textContent;
       await refresh(); status(message);
     } catch (e) { error.textContent = e.message; }

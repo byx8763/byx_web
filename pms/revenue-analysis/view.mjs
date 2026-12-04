@@ -57,6 +57,7 @@ details.cols>summary{cursor:pointer;list-style:none;background:#e8f2f2;color:#17
 details.cols>summary::-webkit-details-marker{display:none}
 details.cols .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;background:#fff;border:1px solid #d9e4e7;border-radius:10px;box-shadow:0 8px 24px rgba(23,49,59,.14);padding:14px;width:300px}
 details.cols .hint{font-size:13px;margin:0 0 8px}
+#f-count{font-size:13px;color:#526d77}
 #col-list{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-bottom:10px}
 #col-list label{display:flex;gap:6px;align-items:center;font-weight:400;color:#17313b;padding:4px 0}
 #col-list input{min-height:16px;width:16px;accent-color:#087e70}
@@ -96,8 +97,10 @@ export async function mount(ctx) {
   </section>
   <section class="panel">
     <div class="head"><h2>各店抓取狀況</h2>
+      <div class="tools"><label for="f-point">篩選</label><select id="f-point"><option value="">任一抓取</option>${POINTS.map(([id, t]) => `<option value="${id}">${t}</option>`).join('')}</select>
+      <select id="f-status"><option value="">全部狀態</option><option value="ok">成功</option><option value="retry">重試</option><option value="fail">失敗</option><option value="cleared">已清機</option><option value="wait">還沒抓</option></select><span id="f-count" class="hint"></span>
       <details class="cols" id="cols"><summary>欄位設定</summary><div class="menu"><p class="hint">勾選要顯示的欄位；拖曳欄位標題右側邊線可調整寬度，雙擊邊線恢復自動寬度。</p>
-        <div id="col-list"></div><div class="tools"><button id="col-all" class="secondary" type="button">全部顯示</button><button id="col-reset" class="secondary" type="button">重設寬度</button></div></div></details></div>
+        <div id="col-list"></div><div class="tools"><button id="col-all" class="secondary" type="button">全部顯示</button><button id="col-reset" class="secondary" type="button">重設寬度</button></div></div></details></div></div>
     <style id="col-css"></style>
     <div class="wrap"><table id="store-table"><thead><tr>${STORE_COLS.map(([id, t]) => `<th data-col="${id}"${id === 'hours' ? ' class="left"' : ''}>${t}${t ? '<span class="grip" aria-hidden="true"></span>' : ''}</th>`).join('')}</tr></thead><tbody id="stores"></tbody></table></div>
   </section>
@@ -123,6 +126,7 @@ export async function mount(ctx) {
   catch { /* 店名只是顯示用，拿不到就只顯示店號 */ }
   const label = code => `<strong>${esc(code)}</strong><span class="name">${esc(names.get(code) || '')}</span>`;
 
+  const fetchState = f => f.status === 'ok' || f.status === 'zero' ? 'ok' : f.status === 'cleared' ? 'cleared' : f.status === 'no_data' ? 'fail' : f.attempts > 0 ? 'retry' : 'wait';
   // 抓取狀態分四種：成功、重試、失敗、已清機；還沒開始抓的只顯示預定時間。每格都顯示預定抓取時間。
   function pointCell(f, code, point) {
     if (!f && point === 'delivery' && NO_DELIVERY.has(code)) return '<td class="cell"><small>無外送</small></td>';
@@ -199,6 +203,8 @@ export async function mount(ctx) {
   }
   colCss();
 
+  for (const id of ['f-point', 'f-status']) $(id).addEventListener('change', () => render());
+
   function render() {
     const list = rows();
     const withData = list.filter(r => r.d);
@@ -214,14 +220,18 @@ export async function mount(ctx) {
       <div class="card"><span>外送營業額合計</span><strong>${money(dsum)}</strong><small>${num(dorders)} 單 · FP ${money(fp)} · UE ${money(ue)}</small></div>
       <div class="card"><span>總營業額</span><strong>${money(sales + dsum)}</strong><small>營業額 + 外送平台營業額</small></div>
       <div class="card${noData ? ' warn' : ''}"><span>失敗次數</span><strong>${noData}</strong><small>重試都失敗的抓取</small></div>`;
-    $('stores').innerHTML = list.length ? list.map(r => `<tr data-code="${esc(r.code)}"${$('detail-store').value === r.code ? ' class="picked"' : ''}>
+    // 狀態篩選只影響這張表，上方卡片仍是全部門市。
+    const fPoint = $('f-point').value, fState = $('f-status').value;
+    const shown = fState ? list.filter(r => (fPoint ? [fPoint] : POINTS.map(([p]) => p)).some(p => r.f[p] && fetchState(r.f[p]) === fState)) : list;
+    $('f-count').textContent = fState ? `${shown.length} / ${list.length} 家` : '';
+    $('stores').innerHTML = shown.length ? shown.map(r => `<tr data-code="${esc(r.code)}"${$('detail-store').value === r.code ? ' class="picked"' : ''}>
       <td>${label(r.code)}</td><td class="left">${esc(r.hours)}${r.special ? ' <span class="badge special">特殊</span>' : ''}</td>
       ${POINTS.map(([p]) => pointCell(r.f[p], r.code, p)).join('')}
       <td>${r.d ? money(r.d.sales_total) : '—'}${r.d?.cleared_at ? '<small class="name">已清機</small>' : ''}</td><td>${r.d ? num(r.d.tc_total) : '—'}</td>
       <td>${r.d ? pct(r.d.sales_total, r.d.budget_sales) : '—'}</td><td>${r.d && r.d.tc_total ? money(r.d.sales_total / r.d.tc_total) : '—'}</td>
       ${deliveryCells(r)}
       <td><button class="link" type="button" data-detail="${esc(r.code)}">明細</button></td></tr>`).join('')
-      : `<tr><td colspan="${STORE_COLS.length}" class="empty">${admin ? '還沒有選擇要抓取的門市，請在下方「管理設定」勾選。' : '這天沒有營業額資料。'}</td></tr>`;
+      : `<tr><td colspan="${STORE_COLS.length}" class="empty">${list.length ? '沒有符合篩選的門市。' : admin ? '還沒有選擇要抓取的門市，請在下方「管理設定」勾選。' : '這天沒有營業額資料。'}</td></tr>`;
     markCols();
     const current = $('detail-store').value;
     $('detail-store').innerHTML = list.map(r => `<option value="${esc(r.code)}">${esc(r.code)} ${esc(names.get(r.code) || '')}</option>`).join('');

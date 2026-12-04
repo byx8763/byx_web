@@ -39,7 +39,7 @@
       dispose();section.dataset.page=page;const current=viewGeneration;
       const loading=document.createElement('p');loading.setAttribute('role','status');loading.textContent='正在載入'+pages[page][0]+'…';section.append(loading);
       try{
-        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=revenue20261204',base)),import(new URL(pages[page][2]+'/view.mjs?v=stored20261204',base))]);
+        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=revenue20261204',base)),import(new URL(pages[page][2]+'/view.mjs?v=early20261205',base))]);
         if(current!==viewGeneration)return;
         const element=document.createElement('div');element.className='pms-view';
         // Native same-document components isolate styles and IDs without a nested document.

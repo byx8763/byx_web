@@ -72,7 +72,7 @@ details.cols .hint{font-size:13px;margin:0 0 8px}
 @media(max-width:560px){.panel{padding:16px}.card strong{font-size:22px}.form{grid-template-columns:1fr}.tools{width:100%}.tools input[type=date]{flex:1}}
 `;
 
-const POINTS = [['pre', '打烊前'], ['after', '打烊後'], ['delivery', '外送平台']];
+const POINTS = [['early', '提早'], ['pre', '打烊前'], ['after', '打烊後'], ['delivery', '外送平台']];
 const NO_DELIVERY = new Set(['TWI203']);
 // 「各店抓取狀況」表格的欄位（可隱藏、可拖曳調整寬度，設定存在這台瀏覽器）。
 const STORE_COLS = [['store', '門市'], ['hours', '營業時間'], ...POINTS, ['sales', '最終營業額'], ['tc', '來客數'], ['rate', '預算達成率'], ['avg', '客單價'],
@@ -94,7 +94,7 @@ export async function mount(ctx) {
     <div class="head"><h2>每日營業額</h2>
       <div class="tools"><label for="day">日期</label><button id="prev" class="secondary" type="button" aria-label="前一天">‹</button><input id="day" type="date"><button id="next" class="secondary" type="button" aria-label="後一天">›</button>
       <button id="refresh-now" type="button" title="馬上從 PMS 抓一次所有已勾選的門市">立即更新</button><button id="reload" class="secondary" type="button" title="重新讀取已存的資料">重新載入</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
-    <p class="note">每家店每天由系統自動抓兩次：打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；外送平台（Foodpanda、Uber Eats）在打烊後 1 小時內隨機抓一次當天訂單，只算未取消的單量與金額，總營業額 = 營業額 + 外送營業額（新竹湖口餐廳沒有外送）；需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍沒成功顯示「失敗」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
+    <p class="note">每家店每天由系統自動抓兩次：打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；前一天打烊前、打烊後都顯示已清機的店，隔天會在打烊前那次之前 15 分鐘再多抓一次（「提早」欄）；外送平台（Foodpanda、Uber Eats）在打烊後 15 分鐘抓一次當天訂單，只算未取消的單量與金額，總營業額 = 營業額 + 外送營業額（新竹湖口餐廳沒有外送）；需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍沒成功顯示「失敗」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
     <div id="status" class="status" role="status" aria-live="polite">載入中…</div>
     <div id="cards" class="cards"></div>
   </section>
@@ -133,7 +133,7 @@ export async function mount(ctx) {
   // 抓取狀態分四種：成功、重試、失敗、已清機；還沒開始抓的只顯示預定時間。每格都顯示預定抓取時間。
   function pointCell(f, code, point) {
     if (!f && point === 'delivery' && NO_DELIVERY.has(code)) return '<td class="cell"><small>無外送</small></td>';
-    if (!f) return '<td class="cell"><small>—</small></td>';
+    if (!f) return `<td class="cell"><small>${point === 'early' ? '' : '—'}</small></td>`;
     const plan = `<small>預定 ${clock(f.due_at)}</small>`, at = f.fetched_at ? `<small>實際 ${clock(f.fetched_at)}${f.attempts > 1 ? ` · 第 ${f.attempts} 次` : ''}</small>` : '';
     const err = esc(f.last_error || '');
     // 成功只顯示狀態，滑鼠移上去可看抓取時間。

@@ -1,4 +1,4 @@
-// 營業額分析：讀取 Azure 定時抓取並存進資料庫的營業額（每天 4 次：下午 4 點、打烊前 10 分、打烊時、打烊後 10 分）。
+// 營業額分析：讀取 Azure 定時抓取並存進資料庫的營業額（打烊前 3 到 1 分鐘之間隨機、打烊後 1 到 10 分鐘之間隨機）。
 // 與「銷售報表」分開；這頁不直接問 PMS。
 const CSS = `
 :host{display:block;font-family:"Segoe UI","Microsoft JhengHei",sans-serif;color:#17313b;font-size:16px;min-width:0}
@@ -56,7 +56,7 @@ details.admin[open]>summary:after{content:'收合'}
 @media(max-width:560px){.panel{padding:16px}.card strong{font-size:22px}.form{grid-template-columns:1fr}.tools{width:100%}.tools input[type=date]{flex:1}}
 `;
 
-const POINTS = [['p16', '下午 4 點'], ['pre', '打烊前 10 分'], ['close', '打烊時'], ['after', '打烊後 10 分']];
+const POINTS = [['pre', '打烊前（隨機）'], ['after', '打烊後（隨機）']];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = v => Number(v || 0).toLocaleString('zh-TW', { maximumFractionDigits: 0 });
 const money = v => 'NT$ ' + num(v);
@@ -73,7 +73,7 @@ export async function mount(ctx) {
     <div class="head"><h2>每日營業額</h2>
       <div class="tools"><label for="day">日期</label><button id="prev" class="secondary" type="button" aria-label="前一天">‹</button><input id="day" type="date"><button id="next" class="secondary" type="button" aria-label="後一天">›</button>
       <button id="refresh-now" type="button" title="馬上從 PMS 抓一次所有已勾選的門市">立即更新</button><button id="reload" class="secondary" type="button" title="重新讀取已存的資料">重新載入</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
-    <p class="note">每家店每天由系統自動抓 4 次：下午 4 點、打烊前 10 分、打烊時、打烊後 10 分；需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。失敗會自動重試，3 次都失敗顯示「無資料」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
+    <p class="note">每家店每天由系統自動抓兩次：打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍失敗顯示「無資料」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
     <div id="status" class="status" role="status" aria-live="polite">載入中…</div>
     <div id="cards" class="cards"></div>
   </section>
@@ -143,7 +143,7 @@ export async function mount(ctx) {
       <td>${r.d ? money(r.d.sales_total) : '—'}${r.d?.cleared_at ? '<small class="name">已清機</small>' : ''}</td><td>${r.d ? num(r.d.tc_total) : '—'}</td>
       <td>${r.d ? pct(r.d.sales_total, r.d.budget_sales) : '—'}</td><td>${r.d && r.d.tc_total ? money(r.d.sales_total / r.d.tc_total) : '—'}</td>
       <td><button class="link" type="button" data-detail="${esc(r.code)}">明細</button></td></tr>`).join('')
-      : `<tr><td colspan="11" class="empty">${admin ? '還沒有選擇要抓取的門市，請在下方「管理設定」勾選。' : '這天沒有營業額資料。'}</td></tr>`;
+      : `<tr><td colspan="9" class="empty">${admin ? '還沒有選擇要抓取的門市，請在下方「管理設定」勾選。' : '這天沒有營業額資料。'}</td></tr>`;
     const current = $('detail-store').value;
     $('detail-store').innerHTML = list.map(r => `<option value="${esc(r.code)}">${esc(r.code)} ${esc(names.get(r.code) || '')}</option>`).join('');
     // 預設顯示第一家有資料的店。

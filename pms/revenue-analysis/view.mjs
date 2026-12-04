@@ -68,7 +68,7 @@ details.cols .hint{font-size:13px;margin:0 0 8px}
 @media(max-width:560px){.panel{padding:16px}.card strong{font-size:22px}.form{grid-template-columns:1fr}.tools{width:100%}.tools input[type=date]{flex:1}}
 `;
 
-const POINTS = [['pre', '打烊前（隨機）'], ['after', '打烊後（隨機）'], ['delivery', '外送平台（打烊後 1 小時內）']];
+const POINTS = [['pre', '打烊前'], ['after', '打烊後'], ['delivery', '外送平台']];
 const NO_DELIVERY = new Set(['TWI203']);
 // 「各店抓取狀況」表格的欄位（可隱藏、可拖曳調整寬度，設定存在這台瀏覽器）。
 const STORE_COLS = [['store', '門市'], ['hours', '營業時間'], ...POINTS, ['sales', '最終營業額'], ['tc', '來客數'], ['rate', '預算達成率'], ['avg', '客單價'],

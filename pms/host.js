@@ -18,7 +18,7 @@
   window.addEventListener('beforeunload',event=>{if(activeContext?.hasUnsaved()){event.preventDefault();event.returnValue='';}});
   window.PMSHost = {
     async request(path, options={}) {
-      if(!/^\/(pms\/(stores|orders|sales|status|forecast|rates|cooking|settings)|revenue\/(overview|range|config|stores|override|archives|archive))(\?|$)/.test(path)) throw Error('無效的 PMS 請求');
+      if(!/^\/(pms\/(stores|orders|sales|status|forecast|rates|cooking|settings)|revenue\/(overview|range|config|stores|override|archives|archive|refresh))(\?|$)/.test(path)) throw Error('無效的 PMS 請求');
       const current = generation;
       let data;
       if(authMode==='azure') data=await api(path,options.method||'GET',options.body);
@@ -39,7 +39,7 @@
       dispose();section.dataset.page=page;const current=viewGeneration;
       const loading=document.createElement('p');loading.setAttribute('role','status');loading.textContent='正在載入'+pages[page][0]+'…';section.append(loading);
       try{
-        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=revenue20261204',base)),import(new URL(pages[page][2]+'/view.mjs?v=revenue20261204',base))]);
+        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=revenue20261204',base)),import(new URL(pages[page][2]+'/view.mjs?v=refresh20261204',base))]);
         if(current!==viewGeneration)return;
         const element=document.createElement('div');element.className='pms-view';
         // Native same-document components isolate styles and IDs without a nested document.

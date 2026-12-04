@@ -56,20 +56,20 @@ function renderStaff() {
   $('staffHead').innerHTML = '<th>員工</th><th>職級</th>' + STAFF_TRAININGS.map(([code, label]) =>
     `<th class="tc">${label}<small>${code==='orientation' ? '全員必修' : code==='las' ? '組長以上必修' : `${employees.filter(e => trainingsOf(e).includes(code)).length}/${employees.length}`}</small></th>`).join('') + '<th>最後變更</th><th>操作</th>';
 
-  const visible = employees.filter(e => (staffRank === 'all' || rankOf(e) === staffRank) &&
+  const visible = employees.filter(e => inStoreFilter(e) && (staffRank === 'all' || rankOf(e) === staffRank) &&
     (!staffMissing || !trainingsOf(e).includes(staffMissing)) &&
     (e.name + ' ' + e.employee_number).toLowerCase().includes(term));
   const rankClass = e => `rank r${STAFF_RANKS.indexOf(rankOf(e))}`;
   const tick = (e, code, label) => `<input type="checkbox" class="tick" data-staff="${escapeText(e.id)}" data-code="${code}" aria-label="${escapeText(e.name)} ${label}"${trainingsOf(e).includes(code) ? ' checked' : ''}>`;
   $('staffRows').innerHTML = visible.map(e => {
     const miss = requiredMissing(e), up = formatUpdated(e.updated_at);
-    return `<tr><td><strong>${escapeText(e.name)}</strong><small>${escapeText(e.employee_number)}</small></td><td><span class="${rankClass(e)}">${rankOf(e)}</span></td>` +
+    return `<tr><td><strong>${escapeText(e.name)}</strong><small>${escapeText(e.employee_number)}${storeLabel(e)}</small></td><td><span class="${rankClass(e)}">${rankOf(e)}</span></td>` +
       STAFF_TRAININGS.map(([code, label]) => `<td class="tc${miss.includes(code) ? ' need' : ''}">${tick(e, code, label)}${miss.includes(code) ? '<span class="need-t">需完成</span>' : ''}</td>`).join('') +
       `<td class="upd">${up.date}<small>${up.time}</small></td><td><button type="button" class="link" data-staff-edit="${escapeText(e.id)}">編輯</button><span class="saved" data-saved="${escapeText(e.id)}" role="status"></span></td></tr>`;
   }).join('');
   $('staffCards').innerHTML = visible.map(e => {
     const miss = requiredMissing(e), up = formatUpdated(e.updated_at);
-    return `<article class="staff-card"><div class="staff-card-head"><div><strong>${escapeText(e.name)}</strong><small>${escapeText(e.employee_number)}</small></div><div class="staff-tags"><span class="${rankClass(e)}">${rankOf(e)}</span>${miss.map(c => `<span class="status overdue">${trainingLabel(c)}未完成</span>`).join('')}</div></div>` +
+    return `<article class="staff-card"><div class="staff-card-head"><div><strong>${escapeText(e.name)}</strong><small>${escapeText(e.employee_number)}${storeLabel(e)}</small></div><div class="staff-tags"><span class="${rankClass(e)}">${rankOf(e)}</span>${miss.map(c => `<span class="status overdue">${trainingLabel(c)}未完成</span>`).join('')}</div></div>` +
       `<div class="train-grid">${STAFF_TRAININGS.map(([code, label]) => `<label class="${miss.includes(code) ? 'need' : ''}">${tick(e, code, label)}${label}</label>`).join('')}</div>` +
       `<div class="staff-card-foot"><small>最後變更 ${up.date} ${up.time}</small><span class="saved" data-saved="${escapeText(e.id)}" role="status"></span><button type="button" class="link" data-staff-edit="${escapeText(e.id)}">編輯</button></div></article>`;
   }).join('');
@@ -112,6 +112,7 @@ $('staffTrainInput').innerHTML = STAFF_TRAININGS.map(([c, l]) => `<label><input 
 function openStaffEditor(e) {
   const f = $('staffForm'); f.reset();
   $('staffId').value = e ? e.id : '';
+  fillStoreSelect(f.elements.store_code, e ? e.store_code : (storeFilter && storeFilter !== 'none' ? storeFilter : null));
   $('staffFormTitle').textContent = e ? '編輯員工' : '新增員工';
   $('staffAgeRow').hidden = !!e; f.elements.age.required = !e;
   $('staffFormHint').textContent = e ? '年齡與體檢日期請到「員工體檢」頁編輯。' : '體檢日期可之後到「員工體檢」頁補上。';
@@ -130,7 +131,8 @@ $('staffForm').onsubmit = async event => {
   event.preventDefault(); notice('');
   const f = event.target, id = $('staffId').value;
   const row = {name: f.elements.name.value.trim(), employee_number: f.elements.employee_number.value.trim(), rank: f.elements.rank.value,
-    trainings: [...f.querySelectorAll('[name=training]:checked')].map(c => c.value)};
+    trainings: [...f.querySelectorAll('[name=training]:checked')].map(c => c.value), store_code: f.elements.store_code.value || null};
+  if (!me.is_admin && !row.store_code) { notice('請選擇所屬店。'); return; }
   if (!row.name || !row.employee_number) { notice('姓名與員工編號不可空白。'); return; }
   try {
     if (id) await saveStaff(id, row);

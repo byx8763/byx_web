@@ -341,3 +341,33 @@ dialog::backdrop{background:#2b121299}
 .store-rating .i{width:.95em;height:.95em;fill:#e8a317;stroke:#e8a317}
 .store-rating small{font-weight:400;color:#8a7f7d;margin-left:4px;font-size:.78rem}
 .store-pop .store-rating{margin:6px 0 0}
+
+/* ---------- 帳號管理與員工所屬店 ---------- */
+.unassigned{color:#b97912}
+.filters select[data-store-filter-select],.staff-filters select[data-store-filter-select]{width:auto;min-width:160px;margin:0}
+#acctAdd{display:inline-flex;align-items:center;gap:6px}
+dialog.wide{width:min(620px,calc(100% - 32px))}
+.pw-row{display:flex;gap:8px;align-items:center}
+.pw-row input{font-family:ui-monospace,Consolas,monospace}
+.pw-row button{margin-top:7px;white-space:nowrap}
+#acctStoreSearch{margin-top:8px}
+.picked{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.picked:empty{display:none}
+.picked button{background:#fdf3f2;color:#8e2025;border:1px solid #efcfcc;border-radius:99px;padding:5px 10px;font-weight:600;font-size:.85rem}
+.picked button::after{content:" ×"}
+.store-pick{max-height:220px;overflow-y:auto;border:1px solid #eadfdd;border-radius:9px;margin-top:8px;padding:4px}
+.store-pick label{display:flex;align-items:center;gap:10px;margin:0;padding:7px 8px;border-radius:7px;font-weight:500;cursor:pointer}
+.store-pick label:hover{background:#faf2f1}
+.store-pick label small{color:#6f6563;margin-left:auto;font-weight:400}
+.store-pick input,label.check input{width:18px;height:18px;margin:0;flex:none}
+label.check{display:flex;align-items:center;gap:10px;font-weight:500}
+.form-error{color:#a73b36;font-size:.9rem;margin-top:14px}
+.form-error:empty{display:none}
+.actions .spacer{flex:1}
+.danger-text{color:#a73b36}
+.acct-stores{max-width:260px;line-height:1.5}
+.badge{display:inline-block;border-radius:5px;padding:3px 7px;font-size:.78rem;background:#f3efee;color:#4a4243;white-space:nowrap}
+.badge.admin{background:#fdf3f2;color:#8e2025;font-weight:700}
+.badge.off{background:#fce9e7;color:#a73b36}
+.badge.on{background:#edf3f1;color:#506d64}
+@media(max-width:800px){.actions .spacer{display:none}.actions{flex-wrap:wrap}}

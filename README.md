@@ -5,9 +5,15 @@
 ## 設定
 
 1. 在 Supabase Authentication 建立管理員帳號，關閉公開註冊及匿名登入。若開啟公開註冊，任何人都能建立帳號，即使無法讀取其他帳號資料。
-2. 在指定 Supabase 專案執行 `schema.sql`。RLS 以登入者身分隔離員工；日後新增帳號不會自動共用原有資料，需另外設計授權。
+2. 在指定 Supabase 專案執行 `schema.sql` 與 `supabase/migrations/` 內的檔案。員工依「所屬店」分享：同一間店的帳號看同一份員工資料，管理員看全部，未分店的員工只有管理員看得到。
 3. 將網站檔案發布至 GitHub Pages，並部署 `supabase/functions/admin-login`。登入服務使用 Supabase Auth 驗證帳號密碼，成功後自動提供公開金鑰。此函式必須允許未持有 JWT 的登入請求，但會在內部驗證帳號密碼。公開金鑰不能當成保護資料的密碼。
 4. 使用剛建立的帳號登入。GitHub 儲存庫不需要包含任何 API key。
+
+## 帳號管理
+
+管理員在網站「帳號管理」頁新增、停用、刪除帳號和重設密碼，不需要進 Supabase 或 Azure 後台。新增帳號時 Azure 後端會同時建立 Supabase Auth 與 Entra External ID 兩邊的登入（密碼相同），並記錄所屬店。每個帳號可勾選「銷售、商品、外送報表只看所屬店」。
+
+帳號的管理金鑰只放在 Azure Function App 的設定（Key Vault 參照）：`SUPABASE_SECRET_KEY`、`ENTRA_TENANT_ID`、`ENTRA_TENANT_DOMAIN`、`ENTRA_ADMIN_CLIENT_ID`、`ENTRA_ADMIN_CLIENT_SECRET`。網頁和 GitHub 不含任何金鑰。
 
 ## 到期日算法
 

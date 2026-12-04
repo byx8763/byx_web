@@ -20,7 +20,7 @@
     applyMe(info) {
       const admin = !!info?.is_admin;
       document.querySelectorAll('[data-admin-only]').forEach(el => { el.hidden = !admin; });
-      if (!admin) { accounts = []; loaded = false; if (currentPage === 'accounts') showPage('home'); }
+      if (!admin) { accounts = []; loaded = false; if (['accounts','logins'].includes(currentPage)) showPage('home'); }
     },
     show() { if (!me.is_admin) { showPage('home'); return; } if (!loaded) refresh(); else renderList(); },
   };

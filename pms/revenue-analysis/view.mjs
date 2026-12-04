@@ -129,9 +129,9 @@ export async function mount(ctx) {
     if (!f) return '<td class="cell"><small>—</small></td>';
     const plan = `<small>預定 ${clock(f.due_at)}</small>`, at = f.fetched_at ? `<small>實際 ${clock(f.fetched_at)}${f.attempts > 1 ? ` · 第 ${f.attempts} 次` : ''}</small>` : '';
     const err = esc(f.last_error || '');
-    if (f.status === 'ok') return `<td class="cell"><span class="badge ok">成功</span><small>${f.point === 'delivery' ? num(f.tc_total) + ' 單 · ' : ''}${money(f.sales_total)}</small>${plan}${at}</td>`;
+    // 成功只顯示狀態，滑鼠移上去可看抓取時間。
+    if (f.status === 'ok' || f.status === 'zero') return `<td class="cell" title="預定 ${clock(f.due_at)} · 實際 ${clock(f.fetched_at)}"><span class="badge ok">成功</span></td>`;
     if (f.status === 'cleared') return `<td class="cell"><span class="badge clr">已清機</span>${plan}${at}</td>`;
-    if (f.status === 'zero') return `<td class="cell"><span class="badge ok">成功</span><small>營業額 0</small>${plan}${at}</td>`;
     if (f.status === 'no_data') return `<td class="cell" title="${err}"><span class="badge no">失敗</span><small>${f.attempts} 次都沒成功</small>${plan}</td>`;
     if (f.attempts > 0) return `<td class="cell" title="${err}"><span class="badge retry">重試</span><small>已試 ${f.attempts} 次</small>${plan}</td>`;
     return `<td class="cell">${plan}</td>`;

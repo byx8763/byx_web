@@ -58,7 +58,10 @@ details.cols>summary::-webkit-details-marker{display:none}
 details.cols .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;background:#fff;border:1px solid #d9e4e7;border-radius:10px;box-shadow:0 8px 24px rgba(23,49,59,.14);padding:14px;width:300px}
 details.cols .hint{font-size:13px;margin:0 0 8px}
 #f-count{font-size:13px;color:#526d77}
-#col-list{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-bottom:10px}
+#col-list{display:grid;gap:2px;margin-bottom:10px;max-height:360px;overflow:auto}
+.col-item{display:flex;justify-content:space-between;align-items:center;border-radius:6px;padding:0 4px}
+.col-item[draggable=true]{cursor:grab}.col-item:hover{background:#f2f7f7}
+.col-item .move button{padding:2px 6px;text-decoration:none;font-size:12px}.col-item .move button:disabled{opacity:.25;cursor:default}
 #col-list label{display:flex;gap:6px;align-items:center;font-weight:400;color:#17313b;padding:4px 0}
 #col-list input{min-height:16px;width:16px;accent-color:#087e70}
 #store-table th{position:sticky}
@@ -99,8 +102,8 @@ export async function mount(ctx) {
     <div class="head"><h2>各店抓取狀況</h2>
       <div class="tools"><label for="f-point">篩選</label><select id="f-point"><option value="">任一抓取</option>${POINTS.map(([id, t]) => `<option value="${id}">${t}</option>`).join('')}</select>
       <select id="f-status"><option value="">全部狀態</option><option value="ok">成功</option><option value="retry">重試</option><option value="fail">失敗</option><option value="cleared">已清機</option><option value="wait">還沒抓</option></select><span id="f-count" class="hint"></span>
-      <details class="cols" id="cols"><summary>欄位設定</summary><div class="menu"><p class="hint">勾選要顯示的欄位；拖曳欄位標題右側邊線可調整寬度，雙擊邊線恢復自動寬度。</p>
-        <div id="col-list"></div><div class="tools"><button id="col-all" class="secondary" type="button">全部顯示</button><button id="col-reset" class="secondary" type="button">重設寬度</button></div></div></details></div></div>
+      <details class="cols" id="cols"><summary>欄位設定</summary><div class="menu"><p class="hint">勾選要顯示的欄位；用 ▲▼ 或拖曳項目調整順序。拖曳欄位標題右側邊線可調整寬度，雙擊邊線恢復自動寬度。</p>
+        <div id="col-list"></div><div class="tools"><button id="col-all" class="secondary" type="button">全部顯示</button><button id="col-reset" class="secondary" type="button">重設寬度與順序</button></div></div></details></div></div>
     <style id="col-css"></style>
     <div class="wrap"><table id="store-table"><thead><tr>${STORE_COLS.map(([id, t]) => `<th data-col="${id}"${id === 'hours' ? ' class="left"' : ''}>${t}${t ? '<span class="grip" aria-hidden="true"></span>' : ''}</th>`).join('')}</tr></thead><tbody id="stores"></tbody></table></div>
   </section>
@@ -173,20 +176,53 @@ export async function mount(ctx) {
     for (const th of root.querySelectorAll('#store-table th')) th.classList.toggle('sized', th.dataset.col in cols.widths);
   }
   // 每列的格子標上欄位代號，隱藏與寬度才套得上；提示列（合併欄位）不處理。
+  // 欄位順序：存過的順序在前，新加的欄位接在後面；「門市」固定第一欄、「明細」固定最後。
+  const order = () => {
+    const saved = Array.isArray(cols.order) ? cols.order.filter(id => ids.has(id) && id !== 'store' && id !== 'act') : [];
+    return ['store', ...new Set([...saved, ...STORE_COLS.map(([id]) => id).filter(id => id !== 'store' && id !== 'act')]), 'act'];
+  };
+  const arrange = tr => { const byId = new Map([...tr.cells].map(c => [c.dataset.col, c])); for (const id of order()) { const c = byId.get(id); if (c) tr.append(c); } };
   function markCols() {
     for (const tr of $('stores').rows) {
       if (tr.cells.length !== STORE_COLS.length) continue;
       [...tr.cells].forEach((td, i) => { td.dataset.col = STORE_COLS[i][0]; td.classList.toggle('sized', STORE_COLS[i][0] in cols.widths); });
+      arrange(tr);
     }
   }
-  $('col-list').innerHTML = STORE_COLS.filter(([, t]) => t).map(([id, t]) => `<label><input type="checkbox" data-toggle="${id}"${cols.hidden.includes(id) ? '' : ' checked'}>${esc(t)}</label>`).join('');
+  const titles = new Map(STORE_COLS);
+  function colList() {
+    $('col-list').innerHTML = order().filter(id => titles.get(id)).map((id, i, all) => `<div class="col-item" draggable="${id !== 'store'}" data-id="${id}"><label><input type="checkbox" data-toggle="${id}"${cols.hidden.includes(id) ? '' : ' checked'}>${esc(titles.get(id))}</label>
+      ${id === 'store' ? '' : `<span class="move"><button type="button" class="link" data-move="${id}" data-dir="-1" aria-label="往前"${i <= 1 ? ' disabled' : ''}>▲</button><button type="button" class="link" data-move="${id}" data-dir="1" aria-label="往後"${i === all.length - 1 ? ' disabled' : ''}>▼</button></span>`}</div>`).join('');
+  }
+  function moveCol(id, target) {
+    const list = order().filter(x => x !== 'store' && x !== 'act'), from = list.indexOf(id);
+    if (from < 0 || target < 0 || target >= list.length || target === from) return;
+    list.splice(from, 1); list.splice(target, 0, id);
+    cols.order = list; saveCols(); arrange($('store-table').tHead.rows[0]); markCols(); colList();
+  }
+  colList();
+  arrange($('store-table').tHead.rows[0]);
+  $('col-list').addEventListener('click', event => {
+    const b = event.target.closest('[data-move]'); if (!b) return;
+    const list = order().filter(x => x !== 'store' && x !== 'act');
+    moveCol(b.dataset.move, list.indexOf(b.dataset.move) + Number(b.dataset.dir));
+  });
+  // 也可以直接拖曳清單項目調整順序。
+  let dragging = null;
+  $('col-list').addEventListener('dragstart', event => { dragging = event.target.closest('.col-item')?.dataset.id || null; event.dataTransfer.effectAllowed = 'move'; });
+  $('col-list').addEventListener('dragover', event => { if (dragging) event.preventDefault(); });
+  $('col-list').addEventListener('drop', event => {
+    event.preventDefault();
+    const over = event.target.closest('.col-item')?.dataset.id; if (!dragging || !over || over === 'store') return;
+    moveCol(dragging, order().filter(x => x !== 'store' && x !== 'act').indexOf(over)); dragging = null;
+  });
   $('col-list').addEventListener('change', event => {
     const id = event.target.dataset.toggle; if (!id) return;
     cols.hidden = event.target.checked ? cols.hidden.filter(x => x !== id) : [...new Set([...cols.hidden, id])];
     saveCols(); colCss();
   });
   $('col-all').addEventListener('click', () => { cols.hidden = []; for (const box of root.querySelectorAll('#col-list input')) box.checked = true; saveCols(); colCss(); });
-  $('col-reset').addEventListener('click', () => { cols.widths = {}; saveCols(); colCss(); markCols(); });
+  $('col-reset').addEventListener('click', () => { cols.widths = {}; delete cols.order; saveCols(); colCss(); arrange($('store-table').tHead.rows[0]); markCols(); colList(); });
   // 拖曳欄位標題右邊的邊線調整寬度；點邊線不會觸發排序。
   for (const grip of root.querySelectorAll('#store-table .grip')) {
     const th = grip.parentElement, id = th.dataset.col;

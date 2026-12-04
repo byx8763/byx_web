@@ -123,14 +123,14 @@ export async function mount(ctx) {
   catch { /* 店名只是顯示用，拿不到就只顯示店號 */ }
   const label = code => `<strong>${esc(code)}</strong><span class="name">${esc(names.get(code) || '')}</span>`;
 
-  // 抓取狀態只分三種：成功、重試、失敗；還沒開始抓的只顯示預定時間。每格都顯示預定抓取時間。
+  // 抓取狀態分四種：成功、重試、失敗、已清機；還沒開始抓的只顯示預定時間。每格都顯示預定抓取時間。
   function pointCell(f, code, point) {
     if (!f && point === 'delivery' && NO_DELIVERY.has(code)) return '<td class="cell"><small>無外送</small></td>';
     if (!f) return '<td class="cell"><small>—</small></td>';
     const plan = `<small>預定 ${clock(f.due_at)}</small>`, at = f.fetched_at ? `<small>實際 ${clock(f.fetched_at)}${f.attempts > 1 ? ` · 第 ${f.attempts} 次` : ''}</small>` : '';
     const err = esc(f.last_error || '');
     if (f.status === 'ok') return `<td class="cell"><span class="badge ok">成功</span><small>${f.point === 'delivery' ? num(f.tc_total) + ' 單 · ' : ''}${money(f.sales_total)}</small>${plan}${at}</td>`;
-    if (f.status === 'cleared') return `<td class="cell"><span class="badge ok">成功</span><small>已清機</small>${plan}${at}</td>`;
+    if (f.status === 'cleared') return `<td class="cell"><span class="badge clr">已清機</span>${plan}${at}</td>`;
     if (f.status === 'zero') return `<td class="cell"><span class="badge ok">成功</span><small>營業額 0</small>${plan}${at}</td>`;
     if (f.status === 'no_data') return `<td class="cell" title="${err}"><span class="badge no">失敗</span><small>${f.attempts} 次都沒成功</small>${plan}</td>`;
     if (f.attempts > 0) return `<td class="cell" title="${err}"><span class="badge retry">重試</span><small>已試 ${f.attempts} 次</small>${plan}</td>`;

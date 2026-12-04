@@ -72,8 +72,8 @@ export async function mount(ctx) {
   <section class="panel">
     <div class="head"><h2>每日營業額</h2>
       <div class="tools"><label for="day">日期</label><button id="prev" class="secondary" type="button" aria-label="前一天">‹</button><input id="day" type="date"><button id="next" class="secondary" type="button" aria-label="後一天">›</button>
-      <button id="reload" type="button">重新整理</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
-    <p class="note">每家店每天由系統自動抓 4 次：下午 4 點、打烊前 10 分、打烊時、打烊後 10 分。失敗會自動重試，3 次都失敗顯示「無資料」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
+      <button id="refresh-now" type="button" title="馬上從 PMS 抓一次所有已勾選的門市">立即更新</button><button id="reload" class="secondary" type="button" title="重新讀取已存的資料">重新載入</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
+    <p class="note">每家店每天由系統自動抓 4 次：下午 4 點、打烊前 10 分、打烊時、打烊後 10 分；需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。失敗會自動重試，3 次都失敗顯示「無資料」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
     <div id="status" class="status" role="status" aria-live="polite">載入中…</div>
     <div id="cards" class="cards"></div>
   </section>
@@ -197,6 +197,24 @@ export async function mount(ctx) {
   $('prev').addEventListener('click', () => { if (!$('day').value) return; $('day').value = addDays($('day').value, -1); load(); });
   $('next').addEventListener('click', () => { if (!$('day').value || $('day').value >= today) return; $('day').value = addDays($('day').value, 1); load(); });
   $('reload').addEventListener('click', load);
+  $('refresh-now').addEventListener('click', async () => {
+    const codes = view ? [...view.selected].sort() : [];
+    if (!codes.length) { status('沒有已勾選抓取的門市。', true); return; }
+    $('refresh-now').disabled = true;
+    const results = [];
+    try {
+      for (let i = 0; i < codes.length; i += 20) {
+        status(`正在從 PMS 更新 ${Math.min(i + 20, codes.length)} / ${codes.length} 家…`);
+        results.push(...(await request('/revenue/refresh', { method: 'PUT', body: { stores: codes.slice(i, i + 20) } })).results);
+      }
+    } catch (error) { status('立即更新失敗：' + error.message, true); $('refresh-now').disabled = false; return; }
+    const count = s => results.filter(r => r.status === s).length;
+    const failed = results.filter(r => r.status === 'failed');
+    await load();
+    status(`立即更新完成：成功 ${count('ok')} 家` + (count('cleared') ? `，已清機 ${count('cleared')} 家` : '') + (count('zero') ? `，營業額 0 的 ${count('zero')} 家` : '')
+      + (count('skipped') ? `，1 分鐘內已更新而略過 ${count('skipped')} 家` : '') + (failed.length ? `，失敗 ${failed.length} 家（${failed.map(r => r.code + '：' + r.message).join('；')}）` : '') + '。', failed.length > 0);
+    $('refresh-now').disabled = false;
+  });
   $('detail-store').addEventListener('change', () => { render(); });
   $('stores').addEventListener('click', e => { const b = e.target.closest('[data-detail]'); if (!b) return; $('detail-store').value = b.dataset.detail; render(); $('detail-panel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('export-day').addEventListener('click', () => { if (!view) return; csv([hourHead, ...view.hourly.map(h => hourRow(h.rest_id, view.date, h))], '營業額-每小時-' + view.date); });

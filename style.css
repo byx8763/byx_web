@@ -371,3 +371,12 @@ label.check{display:flex;align-items:center;gap:10px;font-weight:500}
 .badge.off{background:#fce9e7;color:#a73b36}
 .badge.on{background:#edf3f1;color:#506d64}
 @media(max-width:800px){.actions .spacer{display:none}.actions{flex-wrap:wrap}}
+.head-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.head-buttons button{display:inline-flex;align-items:center;gap:6px}
+.login-filters{display:grid;grid-template-columns:repeat(4,minmax(0,160px)) minmax(0,1fr);gap:12px;margin:12px 0 8px}
+.login-filters label{margin-top:4px}
+.nowrap{white-space:nowrap}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:.9rem}
+.unknown-account{color:#b97912}
+@media(max-width:800px){.login-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.login-filters .grow{grid-column:1/-1}}
+@media(max-width:800px){#loginsPage .section-head{flex-direction:column;align-items:stretch}#loginsPage .head-buttons button{flex:1;justify-content:center}}

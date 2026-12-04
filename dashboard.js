@@ -45,7 +45,8 @@ function showPage(page) {
 }
 document.addEventListener('click', event => {
   const target = event.target.closest('[data-page],[data-go]');
-  if (!target || target.closest('#rows')) return;
+  // PMS 頁面的 section 也帶 data-page（記錄目前頁面），頁面內的點擊不能當成換頁，否則會捲回頂端。
+  if (!target || target.closest('#rows') || target.id === 'pmsPage') return;
   if (target.dataset.filter) setDueFilter(target.dataset.filter);
   showPage(target.dataset.page || target.dataset.go);
 });

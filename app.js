@@ -160,6 +160,7 @@ function applyPageAccess() {
     const first = (PAGE_GROUPS[button.dataset.tabGroup] || []).find(canView);
     button.hidden = !first; if (first) button.dataset.page = first;
   });
+  document.body.classList.add('access-ready');
   if (typeof currentPage !== 'undefined' && !canView(currentPage)) showPage('home');
 }
 
@@ -182,7 +183,7 @@ async function loadMe() {
   showAccount();
 }
 async function load() { await loadMe(); const data=(canView('staff')||canView('health')) ? await employeeStore.list() : []; if (!data) return; employees=data; if (me.missing) notice('這個帳號還沒有設定所屬店，請聯絡管理員。'); renderStoreFilters(); render(); renderStaff(); renderHome(); }
-function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage('home'); } else { $('dashboard').hidden=true; $('staffPage').hidden=true; $('accountsPage').hidden=true; $('loginsPage').hidden=true; window.LoginRecords?.reset(); $('hrSwitch').hidden=true; $('homePage').hidden=true; $('couponPage').hidden=true; $('restaurantPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; document.title='管理平台'; } }
+function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); document.body.classList.remove('access-ready'); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage('home'); } else { $('dashboard').hidden=true; $('staffPage').hidden=true; $('accountsPage').hidden=true; $('loginsPage').hidden=true; window.LoginRecords?.reset(); $('hrSwitch').hidden=true; $('homePage').hidden=true; $('couponPage').hidden=true; $('restaurantPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; document.title='管理平台'; } }
 // 側欄底部顯示目前登入的帳號與權限。
 async function showAccount() {
   let name = '';
@@ -198,7 +199,11 @@ async function showAccount() {
   $('accountMode').textContent = role;
 }
 
+// 確認登入狀態前先不顯示登入畫面，已登入的人重新整理時就不會先閃出登入表單。
 async function start() {
+  try { await startSession(); } finally { document.body.classList.remove('auth-pending'); }
+}
+async function startSession() {
   try { await initAzure(); } catch (e) { identity = null; azureInitError = e.message; }
   try {
     if (identity && identity.getAllAccounts().length === 1) { authMode='azure'; showLoggedIn(true); await load(); return; }
@@ -214,6 +219,7 @@ async function start() {
       }
     }
   } catch (e) { notice(e.message); }
+  document.body.classList.remove('auth-pending');
   if (!authMode && (!window.supabase || !await supabaseReachable())) await switchToAzure('電子郵件登入目前無法回應，已切換為公司登入。', false);
 }
 

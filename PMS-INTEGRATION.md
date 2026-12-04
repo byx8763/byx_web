@@ -52,9 +52,10 @@ node scripts/preview-pms.mjs
 
 - 抓取時間（台北時間）：每店每天兩次，時間依店號與日期固定算出的隨機值，分散對 PMS 的請求：打烊前 3 分到打烊前 1 分之間一次（沒成功的在打烊時補抓一次）；打烊後 1 到 10 分之間一次，用來判斷清機。打烊時間依 `pms_store_hours`（每週固定，初始資料為 200 家門市官網營業時間），某天有 `pms_store_hours_override` 時以特殊設定為準，公休不抓。只抓 `pms_revenue_stores` 裡的門市，由管理員在頁面勾選。
 - 重試：打烊前那次最多 2 次（第 2 次在打烊時），打烊後那次最多 3 次（+2、+4 分）；同時最多 2 家，同一輪連續 5 家失敗就停下等下一分鐘，避免被 PMS 封鎖。次數用完或超過時限標「無資料」。
+- 外送平台：每店每天在打烊後 1 到 60 分鐘之間隨機抓一次 PMS 外送訂單（`/store/v2/rawOrder/getDeliveryOrderListByDate`，`orderDate` 為營業日），最多 3 次（+5、+10 分）。跟「外送訂單」頁面同一套算法：FP、UE 各自只算未取消的單量與金額，其他平台不計。統計存在 `pms_revenue_delivery`（永久），原始訂單清單 `raw` 跟營業額原始資料一樣打包、保留 1 個月。新竹湖口餐廳（TWI203）沒有外送平台，不抓。頁面表格顯示 FP / UE 單量與營業額、外送營業額合計，以及總營業額（營業額 + 外送營業額）。立即更新也會一起更新外送資料。
 - 已清機：抓到營業額 0（或打烊後 PMS 已換到隔天）標「已清機」，不覆蓋當天最終數字。
 - 立即更新：頁面「立即更新」呼叫 `PUT /api/revenue/refresh`，馬上抓已勾選的門市（一次最多 20 家，同一家店 1 分鐘內略過），營業日以 PMS 回傳的資料日期為準，記為 `manual`。
 - 每店每天一筆（`pms_revenue_daily`）：依抓取時間最後一次成功且不是 0 的 PMS 回應，含原始資料 `raw`。每小時營業額、來客數、預算由半小時明細合併存在 `pms_revenue_hourly`，永久保留。
 - 打包：每天台北 03:15 把前一天以前尚未打包的原始資料壓成 `YYYY/MM/YYYY-MM-DD.json.gz`，放進 Storage 的私有空間 `pms-revenue-archive`；打包後超過 1 個月的 `raw` 才清空。管理員可在頁面下載（5 分鐘有效的簽名連結）。
-- 權限：7 張資料表都開 RLS 且不開放 anon / authenticated，只有 Azure 後端的資料庫帳號讀寫。API `/api/revenue/{overview|range|config|stores|override|archives|archive|refresh}`：查詢需登入（「報表只看所屬店」的帳號只看到自己的店），設定與下載只限管理員。
+- 權限：8 張資料表都開 RLS 且不開放 anon / authenticated，只有 Azure 後端的資料庫帳號讀寫。API `/api/revenue/{overview|range|config|stores|override|archives|archive|refresh}`：查詢需登入（「報表只看所屬店」的帳號只看到自己的店），設定與下載只限管理員。
 - 後端程式：`azure-backend/src/revenue.mjs`（timer `revenueTick` 每分鐘、`revenueArchive` 每日），測試 `test/revenue.test.js`；設 `REVENUE_TEST_PG` 指向已套用 `supabase/migrations/20261204000000_pms_revenue.sql` 的測試資料庫可跑整合測試。App Setting `REVENUE_FETCH_DISABLED=1` 可暫停抓取與打包。

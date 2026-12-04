@@ -18,7 +18,7 @@ button.secondary{background:#e8f2f2;color:#175a5a}button.secondary:hover{backgro
 button.danger{background:#fff0eb;color:#9c3e2b}
 button.link{background:none;color:#087e70;padding:4px 6px;min-height:0;text-decoration:underline}
 :focus-visible{outline:3px solid #41b4ab;outline-offset:2px}
-.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
 .card{background:#fff;border:1px solid #d9e4e7;border-top:3px solid #087e70;border-radius:12px;padding:16px 18px}
 .card span{font-size:14px;color:#526d77}.card strong{display:block;font-size:26px;margin:8px 0 4px;font-variant-numeric:tabular-nums}
 .card small{color:#526d77;font-size:13px}
@@ -56,7 +56,8 @@ details.admin[open]>summary:after{content:'收合'}
 @media(max-width:560px){.panel{padding:16px}.card strong{font-size:22px}.form{grid-template-columns:1fr}.tools{width:100%}.tools input[type=date]{flex:1}}
 `;
 
-const POINTS = [['pre', '打烊前（隨機）'], ['after', '打烊後（隨機）']];
+const POINTS = [['pre', '打烊前（隨機）'], ['after', '打烊後（隨機）'], ['delivery', '外送平台（打烊後 1 小時內）']];
+const NO_DELIVERY = new Set(['TWI203']); // 新竹湖口餐廳沒有外送平台
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = v => Number(v || 0).toLocaleString('zh-TW', { maximumFractionDigits: 0 });
 const money = v => 'NT$ ' + num(v);
@@ -73,13 +74,13 @@ export async function mount(ctx) {
     <div class="head"><h2>每日營業額</h2>
       <div class="tools"><label for="day">日期</label><button id="prev" class="secondary" type="button" aria-label="前一天">‹</button><input id="day" type="date"><button id="next" class="secondary" type="button" aria-label="後一天">›</button>
       <button id="refresh-now" type="button" title="馬上從 PMS 抓一次所有已勾選的門市">立即更新</button><button id="reload" class="secondary" type="button" title="重新讀取已存的資料">重新載入</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
-    <p class="note">每家店每天由系統自動抓兩次：打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍失敗顯示「無資料」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
+    <p class="note">每家店每天由系統自動抓兩次：打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；外送平台（Foodpanda、Uber Eats）在打烊後 1 小時內隨機抓一次當天訂單，只算未取消的單量與金額，總營業額 = 營業額 + 外送營業額（新竹湖口餐廳沒有外送）；需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍失敗顯示「無資料」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
     <div id="status" class="status" role="status" aria-live="polite">載入中…</div>
     <div id="cards" class="cards"></div>
   </section>
   <section class="panel">
     <div class="head"><h2>各店抓取狀況</h2></div>
-    <div class="wrap"><table><thead><tr><th>門市</th><th class="left">營業時間</th>${POINTS.map(([, t]) => `<th>${t}</th>`).join('')}<th>最終營業額</th><th>來客數</th><th>預算達成率</th><th>客單價</th><th></th></tr></thead><tbody id="stores"></tbody></table></div>
+    <div class="wrap"><table><thead><tr><th>門市</th><th class="left">營業時間</th>${POINTS.map(([, t]) => `<th>${t}</th>`).join('')}<th>最終營業額</th><th>來客數</th><th>預算達成率</th><th>客單價</th><th>FP 單量</th><th>FP 營業額</th><th>UE 單量</th><th>UE 營業額</th><th>外送營業額合計</th><th>總營業額</th><th></th></tr></thead><tbody id="stores"></tbody></table></div>
   </section>
   <section class="panel" id="detail-panel">
     <div class="head"><h2>每小時明細</h2><div class="tools"><label for="detail-store">門市</label><select id="detail-store"></select></div></div>
@@ -91,7 +92,7 @@ export async function mount(ctx) {
       <button id="export-range" class="secondary" type="button" disabled>匯出每日 CSV</button><button id="export-range-hours" class="secondary" type="button" disabled>匯出每小時 CSV</button></div></div>
     <p class="note">最多 93 天，只計算已存進資料庫的日子。</p>
     <div id="range-status" class="status" role="status" aria-live="polite"></div>
-    <div class="wrap"><table><thead><tr><th>門市</th><th>天數</th><th>營業額</th><th>來客數</th><th>預算</th><th>達成率</th><th>日平均</th><th>客單價</th></tr></thead><tbody id="range"><tr><td colspan="8" class="empty">選擇期間後按「查詢」。</td></tr></tbody></table></div>
+    <div class="wrap"><table><thead><tr><th>門市</th><th>天數</th><th>營業額</th><th>來客數</th><th>預算</th><th>達成率</th><th>日平均</th><th>客單價</th><th>FP 單量</th><th>FP 營業額</th><th>UE 單量</th><th>UE 營業額</th><th>外送營業額合計</th><th>總營業額</th></tr></thead><tbody id="range"><tr><td colspan="14" class="empty">選擇期間後按「查詢」。</td></tr></tbody></table></div>
   </section>
   <div id="admin"></div>`;
   const $ = id => root.getElementById(id);
@@ -103,10 +104,11 @@ export async function mount(ctx) {
   catch { /* 店名只是顯示用，拿不到就只顯示店號 */ }
   const label = code => `<strong>${esc(code)}</strong><span class="name">${esc(names.get(code) || '')}</span>`;
 
-  function pointCell(f) {
+  function pointCell(f, code, point) {
+    if (!f && point === 'delivery' && NO_DELIVERY.has(code)) return '<td class="cell"><span class="badge wait">無外送</span></td>';
     if (!f) return '<td class="cell"><span class="badge wait">—</span></td>';
     const at = clock(f.fetched_at);
-    if (f.status === 'ok') return `<td class="cell"><span class="badge ok">成功</span><small>${money(f.sales_total)}</small><small>${at}${f.attempts > 1 ? ` · 第 ${f.attempts} 次` : ''}</small></td>`;
+    if (f.status === 'ok') return `<td class="cell"><span class="badge ok">成功</span><small>${f.point === 'delivery' ? num(f.tc_total) + ' 單 · ' : ''}${money(f.sales_total)}</small><small>${at}${f.attempts > 1 ? ` · 第 ${f.attempts} 次` : ''}</small></td>`;
     if (f.status === 'cleared') return `<td class="cell"><span class="badge clr">已清機</span><small>${at}</small></td>`;
     if (f.status === 'zero') return `<td class="cell"><span class="badge zero">營業額 0</span><small>${at}</small></td>`;
     if (f.status === 'no_data') return `<td class="cell"><span class="badge no">無資料</span><small title="${esc(f.last_error || '')}">${f.attempts} 次失敗</small></td>`;
@@ -118,12 +120,21 @@ export async function mount(ctx) {
     if (!view) return [];
     const codes = new Set([...view.selected, ...view.daily.map(d => d.rest_id), ...view.fetches.map(f => f.rest_id)]);
     const weekly = new Map(view.weekly.map(w => [w.rest_id, w])), special = new Map(view.overrides.map(o => [o.rest_id, o]));
-    const daily = new Map(view.daily.map(d => [d.rest_id, d]));
+    const daily = new Map(view.daily.map(d => [d.rest_id, d])), delivery = new Map((view.delivery || []).map(d => [d.rest_id, d]));
     return [...codes].sort().map(code => {
       const o = special.get(code), w = weekly.get(code);
       const hours = o ? (o.closed ? '公休' : `${hm(o.open_min)}–${hm(o.close_min)}`) : w && w.open_min != null ? `${hm(w.open_min)}–${hm(w.close_min)}` : '未設定';
-      return { code, hours, special: !!o, d: daily.get(code), f: Object.fromEntries(view.fetches.filter(f => f.rest_id === code).map(f => [f.point, f])) };
+      return { code, hours, special: !!o, d: daily.get(code), x: delivery.get(code), f: Object.fromEntries(view.fetches.filter(f => f.rest_id === code).map(f => [f.point, f])) };
     });
+  }
+
+  // 外送平台各欄：FP 單量、FP 營業額、UE 單量、UE 營業額、外送合計、總營業額（營業額 + 外送）。
+  function deliveryCells(r) {
+    const x = r.x;
+    if (!x) { const blank = NO_DELIVERY.has(r.code) ? '無' : '—'; return `<td>${blank}</td><td>${blank}</td><td>${blank}</td><td>${blank}</td><td>${blank}</td><td>${r.d ? money(r.d.sales_total) : '—'}</td>`; }
+    const total = Number(x.fp_sales) + Number(x.ue_sales);
+    const warn = x.missing_amounts ? `<small class="name" title="有 ${x.missing_amounts} 筆未取消的訂單沒有金額">缺 ${x.missing_amounts} 筆金額</small>` : '';
+    return `<td>${num(x.fp_orders)}</td><td>${money(x.fp_sales)}</td><td>${num(x.ue_orders)}</td><td>${money(x.ue_sales)}</td><td>${money(total)}${warn}</td><td><strong>${money((r.d ? Number(r.d.sales_total) : 0) + total)}</strong></td>`;
   }
 
   function render() {
@@ -132,18 +143,23 @@ export async function mount(ctx) {
     const sales = withData.reduce((n, r) => n + Number(r.d.sales_total), 0), tc = withData.reduce((n, r) => n + r.d.tc_total, 0);
     const budget = withData.reduce((n, r) => n + Number(r.d.budget_sales), 0);
     const noData = view ? view.fetches.filter(f => f.status === 'no_data').length : 0;
+    const dsum = list.reduce((n, r) => n + (r.x ? Number(r.x.fp_sales) + Number(r.x.ue_sales) : 0), 0), dorders = list.reduce((n, r) => n + (r.x ? r.x.fp_orders + r.x.ue_orders : 0), 0);
+    const fp = list.reduce((n, r) => n + (r.x ? Number(r.x.fp_sales) : 0), 0), ue = dsum - fp;
     $('cards').innerHTML = `
       <div class="card"><span>抓取門市</span><strong>${list.length}</strong><small>有資料 ${withData.length} 家</small></div>
       <div class="card"><span>營業額合計</span><strong>${money(sales)}</strong><small>預算 ${money(budget)} · 達成 ${pct(sales, budget)}</small></div>
       <div class="card"><span>來客數合計</span><strong>${num(tc)}</strong><small>客單價 ${tc ? money(sales / tc) : '—'}</small></div>
-      <div class="card${noData ? ' warn' : ''}"><span>無資料次數</span><strong>${noData}</strong><small>3 次重試都失敗的抓取</small></div>`;
+      <div class="card"><span>外送營業額合計</span><strong>${money(dsum)}</strong><small>${num(dorders)} 單 · FP ${money(fp)} · UE ${money(ue)}</small></div>
+      <div class="card"><span>總營業額</span><strong>${money(sales + dsum)}</strong><small>營業額 + 外送平台營業額</small></div>
+      <div class="card${noData ? ' warn' : ''}"><span>無資料次數</span><strong>${noData}</strong><small>重試都失敗的抓取</small></div>`;
     $('stores').innerHTML = list.length ? list.map(r => `<tr data-code="${esc(r.code)}"${$('detail-store').value === r.code ? ' class="picked"' : ''}>
       <td>${label(r.code)}</td><td class="left">${esc(r.hours)}${r.special ? ' <span class="badge special">特殊</span>' : ''}</td>
-      ${POINTS.map(([p]) => pointCell(r.f[p])).join('')}
+      ${POINTS.map(([p]) => pointCell(r.f[p], r.code, p)).join('')}
       <td>${r.d ? money(r.d.sales_total) : '—'}${r.d?.cleared_at ? '<small class="name">已清機</small>' : ''}</td><td>${r.d ? num(r.d.tc_total) : '—'}</td>
       <td>${r.d ? pct(r.d.sales_total, r.d.budget_sales) : '—'}</td><td>${r.d && r.d.tc_total ? money(r.d.sales_total / r.d.tc_total) : '—'}</td>
+      ${deliveryCells(r)}
       <td><button class="link" type="button" data-detail="${esc(r.code)}">明細</button></td></tr>`).join('')
-      : `<tr><td colspan="9" class="empty">${admin ? '還沒有選擇要抓取的門市，請在下方「管理設定」勾選。' : '這天沒有營業額資料。'}</td></tr>`;
+      : `<tr><td colspan="${POINTS.length + 13}" class="empty">${admin ? '還沒有選擇要抓取的門市，請在下方「管理設定」勾選。' : '這天沒有營業額資料。'}</td></tr>`;
     const current = $('detail-store').value;
     $('detail-store').innerHTML = list.map(r => `<option value="${esc(r.code)}">${esc(r.code)} ${esc(names.get(r.code) || '')}</option>`).join('');
     // 預設顯示第一家有資料的店。
@@ -226,15 +242,25 @@ export async function mount(ctx) {
     try {
       rangeData = { from, to, ...await request(`/revenue/range?from=${from}&to=${to}`) };
       const by = new Map();
-      for (const d of rangeData.days) { const s = by.get(d.rest_id) || { days: 0, sales: 0, tc: 0, budget: 0 }; s.days++; s.sales += Number(d.sales_total); s.tc += d.tc_total; s.budget += Number(d.budget_sales); by.set(d.rest_id, s); }
-      $('range').innerHTML = by.size ? [...by].sort().map(([code, s]) => `<tr><td>${label(code)}</td><td>${s.days}</td><td>${money(s.sales)}</td><td>${num(s.tc)}</td><td>${money(s.budget)}</td><td>${pct(s.sales, s.budget)}</td><td>${money(s.sales / s.days)}</td><td>${s.tc ? money(s.sales / s.tc) : '—'}</td></tr>`).join('')
-        : '<tr><td colspan="8" class="empty">這段期間沒有資料。</td></tr>';
+      for (const d of rangeData.days) {
+        const s = by.get(d.rest_id) || { days: 0, sales: 0, tc: 0, budget: 0, fpo: 0, fp: 0, ueo: 0, ue: 0 };
+        if (d.sales_total != null) { s.days++; s.sales += Number(d.sales_total); s.tc += d.tc_total; s.budget += Number(d.budget_sales); }
+        s.fpo += d.fp_orders || 0; s.fp += Number(d.fp_sales || 0); s.ueo += d.ue_orders || 0; s.ue += Number(d.ue_sales || 0);
+        by.set(d.rest_id, s);
+      }
+      $('range').innerHTML = by.size ? [...by].sort().map(([code, s]) => `<tr><td>${label(code)}</td><td>${s.days}</td><td>${money(s.sales)}</td><td>${num(s.tc)}</td><td>${money(s.budget)}</td><td>${pct(s.sales, s.budget)}</td><td>${money(s.sales / s.days)}</td><td>${s.tc ? money(s.sales / s.tc) : '—'}</td>
+        <td>${num(s.fpo)}</td><td>${money(s.fp)}</td><td>${num(s.ueo)}</td><td>${money(s.ue)}</td><td>${money(s.fp + s.ue)}</td><td><strong>${money(s.sales + s.fp + s.ue)}</strong></td></tr>`).join('')
+        : '<tr><td colspan="14" class="empty">這段期間沒有資料。</td></tr>';
       $('range-status').textContent = `${from} 到 ${to}，共 ${rangeData.days.length} 筆每日資料。`;
       $('export-range').disabled = $('export-range-hours').disabled = !rangeData.days.length;
     } catch (error) { $('range-status').textContent = '查詢失敗：' + error.message; $('range-status').className = 'status error'; }
     finally { $('range-go').disabled = false; }
   });
-  $('export-range').addEventListener('click', () => { if (!rangeData) return; csv([['店號', '門市', '日期', '營業額', '來客數', '預算營業額', '預算來客數', '達成率', '已清機'], ...rangeData.days.map(d => [d.rest_id, names.get(d.rest_id) || '', d.day, d.sales_total, d.tc_total, d.budget_sales, d.budget_tc, pct(d.sales_total, d.budget_sales), d.cleared ? '是' : ''])], `營業額-每日-${rangeData.from}_${rangeData.to}`); });
+  $('export-range').addEventListener('click', () => { if (!rangeData) return; csv([['店號', '門市', '日期', '營業額', '來客數', '預算營業額', '預算來客數', '達成率', '已清機', 'FP 單量', 'FP 營業額', 'UE 單量', 'UE 營業額', '外送營業額合計', '總營業額'], ...rangeData.days.map(d => {
+    const x = d.fp_orders == null ? null : Number(d.fp_sales) + Number(d.ue_sales);
+    return [d.rest_id, names.get(d.rest_id) || '', d.day, d.sales_total ?? '', d.tc_total ?? '', d.budget_sales ?? '', d.budget_tc ?? '', d.sales_total == null ? '' : pct(d.sales_total, d.budget_sales), d.cleared ? '是' : '',
+      d.fp_orders ?? '', d.fp_sales ?? '', d.ue_orders ?? '', d.ue_sales ?? '', x ?? '', Number(d.sales_total || 0) + (x || 0)];
+  })], `營業額-每日-${rangeData.from}_${rangeData.to}`); });
   $('export-range-hours').addEventListener('click', async () => {
     if (!rangeData) return;
     $('export-range-hours').disabled = true;

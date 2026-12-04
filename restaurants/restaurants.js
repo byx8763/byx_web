@@ -93,6 +93,16 @@
     el('storeBreakfast').textContent = stores.filter(s => s.breakfast).length;
     el('storeDrive').textContent = stores.filter(s => s.driveThru).length;
     const list = stores.filter(s => (!city || s.city === city) && (!term || `${s.id} ${s.name} ${s.address} ${s.phone || ''} ${(s.phone || '').replace(/-/g, '')}`.toLowerCase().includes(term)) && [...filters].every(k => TESTS[k](s, now)));
+    const sort = el('storeSort').value, byId = (a, b) => a.id.localeCompare(b.id);
+    const SORTS = {
+      id: byId,
+      name: (a, b) => a.name.localeCompare(b.name, 'zh-Hant') || byId(a, b),
+      rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1) || (b.reviews || 0) - (a.reviews || 0) || byId(a, b),
+      reviews: (a, b) => (b.reviews || 0) - (a.reviews || 0) || byId(a, b),
+      open: (a, b) => isOpen(b, now) - isOpen(a, now) || byId(a, b),
+      city: (a, b) => a.city.localeCompare(b.city, 'zh-Hant') || a.district.localeCompare(b.district, 'zh-Hant') || byId(a, b)
+    };
+    if (SORTS[sort]) list.sort(SORTS[sort]);
     el('storeCount').textContent = `共 ${list.length} 間餐廳`;
     current = list;
     el('storeEmpty').hidden = list.length > 0;
@@ -123,6 +133,7 @@ ${s.phone ? `<div class="store-phone">${icon('phone')}${phoneLink(s)}</div>` : '
 
   el('storeSearch').addEventListener('input', render);
   el('storeCity').addEventListener('change', render);
+  el('storeSort').addEventListener('change', render);
   const chips = [...document.querySelectorAll('#storeChips .chip')];
   chips.forEach(b => b.addEventListener('click', () => {
     const key = b.dataset.storeFilter;

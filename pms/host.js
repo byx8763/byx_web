@@ -43,7 +43,7 @@
         if(current!==viewGeneration)return;
         const element=document.createElement('div');element.className='pms-view';
         // Native same-document components isolate styles and IDs without a nested document.
-        const root=element.attachShadow({mode:'open'});section.replaceChildren(element);activeContext=createContext(root,window.PMSHost);
+        const root=element.attachShadow({mode:'open'});window.TableSort?.watch(root);section.replaceChildren(element);activeContext=createContext(root,window.PMSHost);
         await view.mount(activeContext);
       }catch(error){if(current!==viewGeneration)return;activeContext?.dispose();activeContext=null;section.replaceChildren();const message=document.createElement('p');message.setAttribute('role','alert');message.textContent='無法載入看板：'+error.message;const retry=document.createElement('button');retry.textContent='重試';retry.onclick=()=>{delete section.dataset.page;window.PMSHost.showPage(page);};section.append(message,retry);}
     },

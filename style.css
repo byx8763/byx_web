@@ -264,7 +264,7 @@ dialog::backdrop{background:#2b121299}
 /* ---------- 餐廳資料 ---------- */
 .status.open{background:#e6f4ec;color:#2c7a4b}
 .metric.good strong{color:#2c7a4b}
-.store-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:end}
+.store-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}
 .store-filters label{margin-top:0}
 #storeChips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
 .store-count{margin:12px 0 4px}
@@ -293,7 +293,8 @@ dialog::backdrop{background:#2b121299}
   .store-head>:last-child,.store-row>.store-today{display:none}
 }
 @media(max-width:800px){
-  .store-filters{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+  .store-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .store-filters>label:first-child{grid-column:1/-1}
   #storeChips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-18px;padding:0 18px 4px}
   #storeChips .chip{flex:none}
   .store-head{display:none}

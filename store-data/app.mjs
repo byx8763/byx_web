@@ -1,8 +1,8 @@
 /* 資料中心：登入、權限檢查、五個頁面（銷售、外送、D365、POS、匯入）與缺漏提醒。
    沿用管理平台的 Supabase 登入（同一個網域共用 localStorage 的 health_public_key 與工作階段）。 */
-import { readSheet } from './sheets.mjs?v=20261211e';
-import { parseAny, dateRange } from './parsers.mjs?v=20261211e';
-import { dataTable } from './table.mjs?v=20261211e';
+import { readSheet } from './sheets.mjs?v=20261211f';
+import { parseAny, dateRange } from './parsers.mjs?v=20261211f';
+import { dataTable } from './table.mjs?v=20261211f';
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -277,7 +277,6 @@ async function deliveryPage(p, alive) {
   rangeTools(from, to);
   const orders = await fetchAll(() => client.from('sd_delivery_orders').select('*').eq('store_code', store()).gte('biz_date', from).lte('biz_date', to).order('ordered_at', { ascending: false }).order('reg_order_id'));
   if (!alive()) return;
-  $('subtitle').innerHTML = `${esc(storeLabel())} · ${slash(from)} – ${slash(to)} · ${fmt(orders.length)} 筆 · 不存外送員、顧客電話等個資（詳細地址保留）`;
   if (!orders.length) { $('view').innerHTML = '<div class="card empty">這段期間沒有外送訂單。</div>'; return; }
   const manual = orders.filter(o => !isThird(o)), late = orders.filter(isLate), flagged = orders.filter(over10);
   const rate = k => { const v = orders.filter(o => o[k] === 'Y' || o[k] === 'N'); return { n: v.length, y: v.filter(o => o[k] === 'Y').length }; };

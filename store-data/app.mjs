@@ -1,8 +1,8 @@
 /* 資料中心：登入、權限檢查、五個頁面（銷售、外送、D365、POS、匯入）與缺漏提醒。
    沿用管理平台的 Supabase 登入（同一個網域共用 localStorage 的 health_public_key 與工作階段）。 */
-import { readSheet } from './sheets.mjs?v=20261211d';
-import { parseAny, dateRange } from './parsers.mjs?v=20261211d';
-import { dataTable } from './table.mjs?v=20261211d';
+import { readSheet } from './sheets.mjs?v=20261211e';
+import { parseAny, dateRange } from './parsers.mjs?v=20261211e';
+import { dataTable } from './table.mjs?v=20261211e';
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -529,14 +529,13 @@ const ZONES = [
 const KIND_LABEL = { d365: 'D365', pos: 'POS', sales_daily: '每日營業額', sales_channel: '依通路', sales_period: '依時段', delivery: '外送訂單' };
 function dbLine(k) { const n = coverage[k].size; return n ? `資料庫目前（${esc(storeLabel())}）：${n} 天 · ${slash(earliest(k))} – ${slash(latest(k))}` : `資料庫目前（${esc(storeLabel())}）：尚無資料`; }
 async function importPage() {
-  head('管理', '匯入資料', '只有管理員看得到。四種資料分別存在獨立的資料表，不會混合計算。');
+  head('管理', '匯入資料', '');
   $('view').innerHTML = `<div class="grid2 even">${ZONES.map(z => `
-    <div class="card"><h2>${z.title}</h2><p class="muted">${z.note}</p>
+    <div class="card"><h2>${z.title}</h2>
       <label class="drop" data-zone="${z.id}" style="margin-top:14px"><input type="file" multiple accept=".xlsx,.xls,.XLS,.XLSX"><strong>拖曳檔案到這裡</strong> 或 點選選擇檔案<br><small>可一次選多個檔案</small></label>
       <div class="table-wrap"><table style="margin-top:14px" hidden><thead><tr><th>檔案</th><th>檔案內日期</th><th>內容</th><th>狀態</th></tr></thead><tbody></tbody></table></div>
       <p class="muted" data-db="${z.id}" style="margin-top:10px">${dbLine(z.id)}</p></div>`).join('')}</div>
-  <div class="card" id="gap"></div>
-  <div class="note">同一天重複匯入會覆蓋該天舊資料，不會重複計算。檔案在瀏覽器內解析後才上傳，原始檔不會存到網站上。</div>`;
+  <div class="card" id="gap"></div>`;
   renderGapCard();
   document.querySelectorAll('.drop').forEach(zone => {
     const input = zone.querySelector('input');
@@ -644,7 +643,6 @@ function renderGapCard() {
   if (!gaps) { el.innerHTML = '<h2>資料完整度</h2><p class="muted">還沒有任何資料。匯入後會從四種資料都有的第一天開始逐日檢查。</p>'; return; }
   const range = list => list.length ? (list.length === 1 ? md(list[0]) : `${md(list[0])} – ${md(list[list.length - 1])}`) : '無缺漏';
   el.innerHTML = `<h2>資料完整度</h2>
-    <p class="muted">${gaps.allFour ? `從四種資料都有的第一天 <strong>${slash(gaps.start)}</strong>` : `目前還不是四種資料都有，暫時從 <strong>${slash(gaps.start)}</strong>`} 開始逐日檢查，到昨天（${md(gaps.end)}）為止。更早的資料照樣保留，只是不列入檢查。</p>
     <div class="summary" style="margin-top:14px">${KINDS.map(([k, n]) => `<div class="metric ${gaps.per[k].length ? 'warn' : ''}"><span>${n} 缺漏</span><strong>${gaps.per[k].length} 天</strong><small>${range(gaps.per[k])}</small></div>`).join('')}</div>
     <div class="sec-head" style="margin-top:18px"><h2 style="font-size:1rem">缺漏清單</h2><span class="muted" style="margin:0">只列出有缺資料的日期，新的在上 · 共 ${gaps.list.length} 天</span></div>
     ${gaps.list.length ? `<div class="table-wrap"><table style="margin-top:8px"><thead><tr><th>日期</th>${KINDS.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>

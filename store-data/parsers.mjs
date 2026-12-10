@@ -22,14 +22,23 @@ const stamp = v => { const m = String(v ?? '').trim().match(/^(\d{4})-(\d{2})-(\
 const STORE = /^TW[A-Z]\d{3}$/;
 
 /* ---------- 判斷是哪一種報表 ---------- */
+// 銷售資料的表頭列可能在標題列（含中文店名）下方，所以往下找幾列。
+function salesHeader(rows) {
+  for (let h = 0; h < Math.min(rows.length, 8); h++) {
+    const r = (rows[h] || []).map(clean);
+    if (r[0] === 'CODE_TXT') return { kind: 'sales_channel', h };
+    if (r[0] === 'TIME_PERIOD') return { kind: 'sales_period', h };
+    if (r[0] === 'DATE' && r.some(c => /Sales/.test(c)) && r.some(c => c === '星期')) return { kind: 'sales_daily', h };
+  }
+  return null;
+}
 export function detect(rows) {
   const first = (rows[0] || []).map(clean);
   const top = rows.slice(0, 6).map(r => r.map(clean).join('|')).join('\n');
   if (/開始日期/.test(top) && /原物料進出存/.test(top)) return 'd365';
   if (/點購明細報表/.test(top) || /ID:R1003/.test(top)) return 'pos';
-  if (first[0] === 'CODE_TXT') return 'sales_channel';
-  if (first[0] === 'TIME_PERIOD') return 'sales_period';
-  if (first[0] === 'DATE' && first.some(c => /Sales/.test(c)) && first.some(c => c === '星期')) return 'sales_daily';
+  const sales = salesHeader(rows);
+  if (sales) return sales.kind;
   if (first.includes('regorderid') || first.includes('reg order id'.replace(/\s/g, ''))) return 'delivery';
   return null;
 }
@@ -196,13 +205,23 @@ export function parseDelivery(rows, fileName = '') {
   return { kind: 'delivery', label: '外送訂單', store, dates: dateRange(from, to), rows: out, skipped, summary: `${out.length} 筆` + (skipped.length ? ` · 略過 ${skipped.length} 筆編號格式不符` : '') };
 }
 
-export function parseAny(rows, { fileName = '', defaultStore = '', storeByName = () => null } = {}) {
+// storeInText：在一段文字裡找出店名，回傳店號（找不到回傳 null）。
+export function parseAny(rows, { fileName = '', defaultStore = '', storeByName = () => null, storeInText = () => null } = {}) {
   const kind = detect(rows);
   if (kind === 'd365') return parseD365(rows);
-  if (kind === 'pos') return parsePos(rows, name => storeByName(name) || defaultStore || null);
-  if (kind === 'sales_daily') return parseSalesDaily(rows, defaultStore);
-  if (kind === 'sales_channel') return parseSalesChannel(rows, defaultStore);
-  if (kind === 'sales_period') return parseSalesPeriod(rows, defaultStore);
+  if (kind === 'pos') return parsePos(rows, storeByName);
   if (kind === 'delivery') return parseDelivery(rows, fileName);
+  if (kind && kind.startsWith('sales_')) {
+    const { h } = salesHeader(rows);
+    // 店名優先從標題列找，其次是檔名，都找不到才用匯入頁選的門店。
+    const title = rows.slice(0, h).flat().map(v => String(v ?? '')).join(' ');
+    const found = storeInText(title) || storeInText(fileName);
+    const store = found || defaultStore;
+    if (!store) throw new Error('找不到店名，請先在右上角選擇門店');
+    const body = rows.slice(h);
+    const parsed = kind === 'sales_daily' ? parseSalesDaily(body, store) : kind === 'sales_channel' ? parseSalesChannel(body, store) : parseSalesPeriod(body, store);
+    parsed.storeSource = found ? (storeInText(title) ? 'title' : 'filename') : 'selector';
+    return parsed;
+  }
   throw new Error('看不出是哪一種報表');
 }

@@ -1,7 +1,7 @@
-/* 門店資料中心：登入、權限檢查、五個頁面（銷售、外送、D365、POS、匯入）與缺漏提醒。
+/* 資料中心：登入、權限檢查、五個頁面（銷售、外送、D365、POS、匯入）與缺漏提醒。
    沿用管理平台的 Supabase 登入（同一個網域共用 localStorage 的 health_public_key 與工作階段）。 */
-import { readSheet } from './sheets.mjs?v=20261210';
-import { parseAny, dateRange } from './parsers.mjs?v=20261210';
+import { readSheet } from './sheets.mjs?v=20261211';
+import { parseAny, dateRange } from './parsers.mjs?v=20261211';
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -97,12 +97,15 @@ async function loadStores() {
   const { data } = await client.rpc('sd_stores');
   stores = [...new Set([DEFAULT_STORE, ...(data || []).map(r => r.store_code)])].sort();
   const saved = localStorage.getItem('sd_store');
-  $('store').innerHTML = stores.map(c => `<option value="${c}">${c} ${esc(storeNames[c] || '')}</option>`).join('');
+  $('store').innerHTML = byName(stores).map(storeOption).join('');
   $('store').value = stores.includes(saved) ? saved : DEFAULT_STORE;
   $('store').addEventListener('change', async () => { localStorage.setItem('sd_store', $('store').value); await loadCoverage(); setHash(page(), {}); });
 }
 const store = () => $('store').value;
-const storeLabel = () => `${store()} ${storeNames[store()] || ''}`.trim();
+const nameOf = code => storeNames[code] || code;
+const storeLabel = () => nameOf(store());
+const byName = list => [...list].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-Hant'));
+const storeOption = c => `<option value="${c}" title="${c}">${esc(nameOf(c))}</option>`;
 async function loadCoverage() {
   const { data, error } = await client.rpc('sd_coverage', { store: store() });
   coverage = Object.fromEntries(KINDS.map(([k]) => [k, new Set()]));
@@ -153,7 +156,7 @@ async function route() {
   try { await PAGES[p](params(), () => token === routeToken); }
   catch (e) { if (token === routeToken) $('view').innerHTML = `<p class="empty status error">讀取失敗：${esc(e.message)}</p>`; }
 }
-function head(crumb, title, subtitle) { $('crumb').textContent = '門店資料中心 / ' + crumb; $('title').textContent = title; $('subtitle').innerHTML = subtitle; }
+function head(crumb, title, subtitle) { $('crumb').textContent = '資料中心 / ' + crumb; $('title').textContent = title; $('subtitle').innerHTML = subtitle; }
 function rangeTools(from, to, single = false) {
   $('dateTools').innerHTML = single ? `<input type="date" id="dFrom" value="${from}">`
     : `<input type="date" id="dFrom" value="${from}"><span class="to">至</span><input type="date" id="dTo" value="${to}">`;
@@ -500,7 +503,7 @@ async function posPage(p, alive) {
 const ZONES = [
   { id: 'd365', title: 'D365 原物料進出存', note: '.xlsx・日期取自檔案內「開始日期／結束日期」，兩者必須是同一天，否則略過（不看檔名）', kinds: ['d365'] },
   { id: 'pos', title: 'POS 點購明細', note: '.XLS（R1003 報表）・日期取自檔案內「Date:」那一行（不看檔名）', kinds: ['pos'] },
-  { id: 'sales', title: '銷售資料（最終營業額）', note: '三份匯出報表（每日營業額、依通路、依時段），可一次全選。系統依表頭自動辨識，日期取自每一列的 DATE。<b>覆蓋更新</b>：檔案涵蓋的日期會整天換成新資料。匯入到上方選擇的門店。', kinds: ['sales_daily', 'sales_channel', 'sales_period'] },
+  { id: 'sales', title: '銷售資料（最終營業額）', note: '三份匯出報表（每日營業額、依通路、依時段），可一次全選。系統依表頭自動辨識，日期取自每一列的 DATE。<b>覆蓋更新</b>：檔案涵蓋的日期會整天換成新資料。上傳後會先詢問要匯入到哪間店。', kinds: ['sales_daily', 'sales_channel', 'sales_period'] },
   { id: 'delivery', title: '外送訂單（逐筆）', note: '外送中心匯出的 report_by-order_起日_迄日.xlsx。日期取自每筆的「落單時間」，訂單編號拆成店號／日期／店內訂單編號。<b>覆蓋更新</b>：檔案涵蓋的日期整天換成新資料。不存員工編號、外送員、分享、手機編號、門市留言、顧客電話、顧客地址（保留顧客詳細地址）。', kinds: ['delivery'] },
 ];
 const KIND_LABEL = { d365: 'D365', pos: 'POS', sales_daily: '每日營業額', sales_channel: '依通路', sales_period: '依時段', delivery: '外送訂單' };
@@ -529,33 +532,88 @@ async function importFiles(zone, files, table) {
   table.hidden = false;
   const tbody = table.querySelector('tbody');
   files.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  // 第一步：全部解析
+  const jobs = [];
   for (const file of files) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${esc(file.name)}</td><td class="dim">—</td><td class="dim">—</td><td><span class="tag cat">處理中…</span></td>`;
+    tr.innerHTML = `<td>${esc(file.name)}</td><td class="dim">—</td><td class="dim">—</td><td><span class="tag cat">解析中…</span></td>`;
     tbody.prepend(tr);
     const set = (dates, summary, status, cls = '') => { tr.children[1].innerHTML = dates; tr.children[2].innerHTML = summary; tr.children[3].innerHTML = `<span class="tag ${cls}">${status}</span>`; };
     try {
       const rows = await readSheet(file);
-      const parsed = parseAny(rows, { fileName: file.name, defaultStore: store(), storeByName: name => nameToStore[name] || null });
+      const parsed = parseAny(rows, { fileName: file.name, defaultStore: store(), storeByName: name => nameToStore[name] || null, storeInText });
       if (!zone.kinds.includes(parsed.kind)) throw new Error(`這是「${parsed.label}」，請放到對應的區塊`);
       const ds = [...parsed.dates].sort();
       const dateTxt = ds.length === 1 ? slash(ds[0]) : `${slash(ds[0])} – ${slash(ds[ds.length - 1])}`;
+      set(dateTxt, `${KIND_LABEL[parsed.kind]} · ${esc(parsed.summary)}`, '等待中…', 'cat');
+      jobs.push({ parsed, ds, dateTxt, tr, set });
+    } catch (e) {
+      set(tr.children[1].innerHTML, tr.children[2].innerHTML, '已略過：' + esc(e.message || String(e)), 'miss');
+    }
+  }
+  // 銷售資料檔案裡沒有店號：上傳後先詢問要匯入到哪間店（若標題或檔名認得出店名，預先選好）。
+  const salesJobs = jobs.filter(j => j.parsed.kind.startsWith('sales_'));
+  if (salesJobs.length) {
+    const guess = salesJobs.find(j => j.parsed.storeSource !== 'selector')?.parsed.store || store();
+    const chosen = await askStore(table.closest('.card'), salesJobs.length, guess);
+    for (const j of salesJobs) {
+      if (!chosen) { j.set(j.dateTxt, j.tr.children[2].innerHTML, '已略過：取消匯入', 'miss'); continue; }
+      j.parsed.store = chosen;
+    }
+    if (!chosen) jobs.splice(0, jobs.length, ...jobs.filter(j => !salesJobs.includes(j)));
+  }
+  // 第二步：逐一上傳
+  for (const { parsed, ds, dateTxt, tr, set } of jobs) {
+    try {
+      const summary = `${tr.children[2].innerHTML} · ${esc(nameOf(parsed.store))}`;
+      set(dateTxt, summary, '上傳中…', 'cat');
       const cov = parsed.store === store() ? coverage[IMPORT_KIND[parsed.kind]] : await kindDates(parsed.store, IMPORT_KIND[parsed.kind]);
       const old = ds.filter(d => cov.has(d)).length;
-      set(dateTxt, `${KIND_LABEL[parsed.kind]} · ${esc(parsed.summary)}${parsed.store !== store() ? ` · 門店 ${esc(parsed.store)}` : ''}`, '上傳中…', 'cat');
       const { error } = await client.rpc('sd_import', { kind: parsed.kind, store: parsed.store, dates: ds, rows: parsed.rows });
       if (error) throw error;
       const status = !old ? '已匯入' : ds.length === 1 ? '覆蓋舊資料' : `覆蓋 ${old} 天${ds.length - old ? `・新增 ${ds.length - old} 天` : ''}`;
-      set(dateTxt, tr.children[2].innerHTML, status, old ? 'warn' : '');
+      set(dateTxt, summary, status, old ? 'warn' : '');
       if (parsed.store === store()) for (const d of ds) coverage[IMPORT_KIND[parsed.kind]].add(d);
-      else if (!stores.includes(parsed.store)) { stores.push(parsed.store); stores.sort(); $('store').insertAdjacentHTML('beforeend', `<option value="${parsed.store}">${parsed.store} ${esc(storeNames[parsed.store] || '')}</option>`); }
+      else if (!stores.includes(parsed.store)) { stores.push(parsed.store); stores.sort(); $('store').innerHTML = byName(stores).map(storeOption).join(''); $('store').value = store(); }
     } catch (e) {
-      set(tr.children[1].innerHTML, tr.children[2].innerHTML, '已略過：' + esc(e.message || String(e)), 'miss');
+      set(dateTxt, tr.children[2].innerHTML, '已略過：' + esc(e.message || String(e)), 'miss');
     }
   }
   await loadCoverage();
   document.querySelectorAll('[data-db]').forEach(p => { p.innerHTML = dbLine(p.dataset.db); });
   renderGapCard();
+}
+// 在卡片裡顯示門店選擇，回傳選到的店號；按取消回傳 null。
+function askStore(card, count, preset) {
+  return new Promise(resolve => {
+    card.querySelector('.ask')?.remove();
+    const all = byName(Object.keys(storeNames).length ? Object.keys(storeNames) : stores);
+    const box = document.createElement('div');
+    box.className = 'ask';
+    box.innerHTML = `<strong>這 ${count} 份銷售資料是哪間店的？</strong><p class="muted">銷售報表裡沒有店號，請選擇要匯入的門店${preset !== store() ? '（已依標題或檔名預先選好）' : ''}。</p>
+      <div class="filters"><input type="search" placeholder="搜尋店名" data-q><select data-s>${all.map(storeOption).join('')}</select>
+      <button type="button" data-ok>確認匯入</button><button type="button" class="secondary" data-no>取消</button></div>`;
+    card.querySelector('.drop').after(box);
+    const sel = box.querySelector('[data-s]'); sel.value = all.includes(preset) ? preset : all[0];
+    box.querySelector('[data-q]').addEventListener('input', e => {
+      const q = e.target.value.trim(); const opts = [...sel.options];
+      opts.forEach(o => { o.hidden = !!q && !o.textContent.includes(q) && !o.value.toLowerCase().includes(q.toLowerCase()); });
+      const first = opts.find(o => !o.hidden); if (first && sel.selectedOptions[0]?.hidden) sel.value = first.value;
+    });
+    const done = v => { box.remove(); resolve(v); };
+    box.querySelector('[data-ok]').addEventListener('click', () => done(sel.value));
+    box.querySelector('[data-no]').addEventListener('click', () => done(null));
+    sel.focus();
+  });
+}
+// 在文字中找店名（最長的店名優先，避免「中正」誤配到「新竹中正」）。
+function storeInText(text) {
+  const t = String(text || '').replace(/\s+/g, '');
+  if (!t) return null;
+  const code = t.match(/TW[A-Z]\d{3}/);
+  if (code) return code[0];
+  const hit = Object.keys(nameToStore).filter(n => n.length >= 2 && t.includes(n)).sort((a, b) => b.length - a.length)[0];
+  return hit ? nameToStore[hit] : null;
 }
 async function kindDates(code, kind) {
   const { data } = await client.rpc('sd_coverage', { store: code });

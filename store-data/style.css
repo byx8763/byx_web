@@ -98,3 +98,4 @@ tr.flag td{background:#fff6e6}
 .applied{border:0;cursor:pointer}.applied:hover{background:#efd8d6}
 .chart i s{bottom:0}
 td:last-child .tag.miss{white-space:normal}
+.ask{margin-top:14px;border:1px solid #f1c3bf;background:#fdf6f5;border-radius:12px;padding:14px 16px}.ask .filters{margin:10px 0 0}.ask select{flex:1;min-width:200px}

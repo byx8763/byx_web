@@ -34,6 +34,17 @@ test('POS 10/01', { skip: !dir }, async () => {
   const p = parseAny(await load('POS/R10031001.XLS'), { storeByName });
   assert.deepEqual(p.dates, ['2026-10-01']); assert.equal(p.rows[0].total_sales, 109935);
 });
+test('sales store from title row', { skip: !dir }, async () => {
+  const names = { '新竹中正': 'TWI214', '中正': 'TWX999' };
+  const storeInText = t => { const hit = Object.keys(names).filter(n => t.includes(n)).sort((a, b) => b.length - a.length)[0]; return hit ? names[hit] : null; };
+  const rows = await load('sales-channel.xlsx');
+  const p = parseAny([['KFC 新竹中正餐廳 銷售報表'], [], ...rows], { defaultStore: 'TWB506', storeInText });
+  assert.equal(p.kind, 'sales_channel'); assert.equal(p.store, 'TWI214'); assert.equal(p.storeSource, 'title'); assert.equal(p.dates.length, 340);
+  const q = parseAny(rows, { defaultStore: 'TWB506', storeInText });
+  assert.equal(q.store, 'TWB506'); assert.equal(q.storeSource, 'selector');
+  const d = parseAny([['新竹中正'], ...await load('sales-daily.xlsx')], { storeInText });
+  assert.equal(d.store, 'TWI214'); assert.equal(d.rows.length, 340);
+});
 test('sales', { skip: !dir }, async () => {
   const d = parseAny(await load('sales-daily.xlsx'), { defaultStore: 'TWI214' });
   assert.equal(d.kind, 'sales_daily'); assert.equal(d.rows.length, 340);

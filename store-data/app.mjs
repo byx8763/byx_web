@@ -1,8 +1,8 @@
 /* 資料中心：登入、權限檢查、五個頁面（銷售、外送、D365、POS、匯入）與缺漏提醒。
    沿用管理平台的 Supabase 登入（同一個網域共用 localStorage 的 health_public_key 與工作階段）。 */
-import { readSheet } from './sheets.mjs?v=20261211h';
-import { parseAny, dateRange } from './parsers.mjs?v=20261211h';
-import { dataTable } from './table.mjs?v=20261211h';
+import { readSheet } from './sheets.mjs?v=20261211i';
+import { parseAny, dateRange } from './parsers.mjs?v=20261211i';
+import { dataTable } from './table.mjs?v=20261211i';
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -30,6 +30,7 @@ const tsSec = ts => ts ? Date.parse(ts.replace(' ', 'T') + 'Z') / 1000 : null;
 const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 let client = null, me = null, stores = [], storeNames = {}, nameToStore = {}, coverage = {}, gaps = null;
+let ignored = { d365: new Set(), pos: new Set() };
 
 /* ---------- 登入 ---------- */
 function initialize(key) {
@@ -85,6 +86,7 @@ async function enter() {
   document.querySelectorAll('[data-admin]').forEach(el => { el.hidden = !me.is_admin; });
   await loadStores();
   await loadCoverage();
+  await loadIgnored();
   window.addEventListener('hashchange', route);
   route();
 }
@@ -113,6 +115,13 @@ async function loadCoverage() {
   if (!error) for (const r of data) coverage[r.kind]?.add(r.biz_date);
   computeGaps(); renderGapAlert();
 }
+/* 忽略名單：只影響 D365 品項明細與 POS 商品明細的顯示。 */
+async function loadIgnored() {
+  const { data, error } = await client.from('sd_ignore').select('kind,sku');
+  ignored = { d365: new Set(), pos: new Set() };
+  if (!error) for (const r of data) ignored[r.kind]?.add(r.sku);
+}
+const hiddenNote = n => n ? ` · 忽略名單隱藏 ${n} 項${me.is_admin ? '（<a href="#ignore">管理</a>）' : ''}` : '';
 const latest = k => [...coverage[k]].sort().pop() || null;
 const earliest = k => [...coverage[k]].sort()[0] || null;
 function computeGaps() {
@@ -147,11 +156,11 @@ function setHash(p, obj, replace = false) {
   if (replace) history.replaceState(null, '', h); else if (location.hash !== h) location.hash = h; else route();
 }
 const patch = (obj, replace = true) => setHash(page(), { ...params(), ...obj }, replace);
-const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, import: importPage };
+const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage };
 let routeToken = 0;
 async function route() {
   let p = page();
-  if (!PAGES[p] || (p === 'import' && !me.is_admin)) p = 'sales';
+  if (!PAGES[p] || ((p === 'import' || p === 'ignore') && !me.is_admin)) p = 'sales';
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === p));
   renderGapAlert();
   const token = ++routeToken;
@@ -396,7 +405,7 @@ async function d365Page(p, alive) {
   const fill = () => { $('fQ').value = params().q || ''; };
   const filtered = () => {
     const q = params(), moves = (q.moves || '').split(',').filter(Boolean), s = (q.q || '').trim().toLowerCase();
-    const rows = items.filter(r => (!s || r.sku.toLowerCase().includes(s) || (r.item_name || '').toLowerCase().includes(s))
+    const rows = items.filter(r => !ignored.d365.has(r.sku) && (!s || r.sku.toLowerCase().includes(s) || (r.item_name || '').toLowerCase().includes(s))
       && (!moves.length || moves.some(k => r[k])));
     return { rows, moves };
   };
@@ -421,7 +430,7 @@ async function d365Page(p, alive) {
     $('fApplied').innerHTML = applied.length ? '<span class="chl">已套用</span>' + applied.join('') : '';
     $('fApplied').hidden = !applied.length;
     table.setRows(rows);
-    $('dCount').textContent = `符合 ${rows.length} 筆（共 ${items.length} 項）`;
+    $('dCount').innerHTML = `符合 ${rows.length} 筆（共 ${items.length} 項）${hiddenNote(items.filter(r => ignored.d365.has(r.sku)).length)}`;
   };
   fill();
   for (const [k, id] of Object.entries(ids)) $(id).addEventListener(id === 'fQ' || $(id).tagName === 'INPUT' ? 'input' : 'change', () => { const upd = { [k]: $(id).value.trim() }; patch(upd); draw(); });
@@ -473,7 +482,7 @@ async function posPage(p, alive) {
   </div>
     <div class="card"><h2>折扣明細</h2><p class="muted">${rangeTxt} · 合計 ${money(sum(disc, x => x.amount))}</p><div class="dlist" style="margin-top:8px">
       ${disc.map(x => `<div><span>${esc(x.name)}</span><span class="neg">${fmt(x.amount)}</span></div>`).join('') || '<p class="dim">沒有折扣</p>'}</div></div>
-  <div class="card"><div class="sec-head"><div><h2>商品明細</h2><p class="muted">${rangeTxt} · 共 ${d.items.length} 個 SKU</p></div><div class="tabs" id="pTabs"><button type="button" data-tab="">商品</button><button type="button" data-tab="group">品類小計</button></div></div>
+  <div class="card"><div class="sec-head"><div><h2>商品明細</h2><p class="muted">${rangeTxt} · 共 ${d.items.length} 個 SKU${hiddenNote(new Set(d.items.filter(it => ignored.pos.has(it.sku)).map(it => it.sku)).size)}</p></div><div class="tabs" id="pTabs"><button type="button" data-tab="">商品</button><button type="button" data-tab="group">品類小計</button></div></div>
     <div class="filters"><input type="search" id="pQ" placeholder="搜尋 SKU 或商品名稱"><select id="pGroup"><option value="">全部品類</option>${groups.map(g => `<option>${esc(g)}</option>`).join('')}</select><span class="tools"><span id="pToolsI"></span><span id="pToolsG"></span><button class="secondary" id="csvBtn">匯出 CSV</button></span></div>
     <div class="table-wrap" id="pTable"></div><div class="table-wrap" id="pGTable"></div></div>`;
   const COLS = [['dq', '內用 數量'], ['da', '內用 金額'], ['tq', '外帶 數量'], ['ta', '外帶 金額'], ['lq', '外送 數量'], ['la', '外送 金額']];
@@ -491,7 +500,7 @@ async function posPage(p, alive) {
     ...COLS.map(numCol),
     { id: 'amt', title: '金額合計', num: 1, value: g => g.da + g.ta + g.la, html: g => `<strong>${fmt(g.da + g.ta + g.la)}</strong>` },
   ] });
-  const filtered = () => { const q = params(), s = (q.q || '').trim().toLowerCase(); return (d.items || []).filter(it => (!q.group || it.group === q.group) && (!s || it.sku.toLowerCase().includes(s) || (it.name || '').toLowerCase().includes(s))).sort((a, b) => (b.da + b.ta + b.la) - (a.da + a.ta + a.la)); };
+  const filtered = () => { const q = params(), s = (q.q || '').trim().toLowerCase(); return (d.items || []).filter(it => !ignored.pos.has(it.sku) && (!q.group || it.group === q.group) && (!s || it.sku.toLowerCase().includes(s) || (it.name || '').toLowerCase().includes(s))).sort((a, b) => (b.da + b.ta + b.la) - (a.da + a.ta + a.la)); };
   const draw = () => {
     const q = params(), byGroup = q.tab === 'group';
     document.querySelectorAll('#pTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (q.tab || '')));
@@ -509,6 +518,57 @@ async function posPage(p, alive) {
     : csv(`POS商品_${store()}_${from}_${to}.csv`, ['品類', 'SKU', '商品名稱', '選項', '單價', ...COLS.map(c => c[1])], itemsT.rows().map(it => [it.group, it.sku, it.name, it.mod, it.price, ...COLS.map(([k]) => it[k])])));
   draw();
 }
+
+/* ---------- 忽略名單（管理員） ---------- */
+async function ignorePage(p, alive) {
+  head('忽略名單', '忽略名單', '');
+  const { data, error } = await client.rpc('sd_item_catalog');
+  if (error) throw error;
+  await loadIgnored();
+  if (!alive()) return;
+  const kind = p.kind === 'pos' ? 'pos' : 'd365';
+  const all = (data || []).filter(r => r.kind === kind);
+  const count = k => (data || []).filter(r => r.kind === k && ignored[k].has(r.sku)).length;
+  $('view').innerHTML = `
+  <div class="card"><div class="sec-head"><div><h2>${kind === 'pos' ? 'POS 商品明細' : 'D365 品項明細'}</h2><p class="muted" id="iInfo"></p></div>
+    <div class="tabs" id="iKinds"><button type="button" data-kind="d365">D365（已忽略 ${count('d365')}）</button><button type="button" data-kind="pos">POS（已忽略 ${count('pos')}）</button></div></div>
+    <div class="filters"><input type="search" id="iQ" placeholder="搜尋貨號 / SKU 或品名" autocomplete="off"><select id="iShow"><option value="">全部品項</option><option value="on">只看已忽略</option><option value="off">只看未忽略</option></select><span class="tools" id="iTools"></span></div>
+    <div class="table-wrap" id="iTable"></div></div>`;
+  const table = dataTable($('iTable'), { key: 'ignore_' + kind, toolbar: $('iTools'), empty: '沒有符合的品項', limit: 500,
+    sort: { id: 'sku', dir: 'asc' }, rowClass: r => ignored[kind].has(r.sku) ? 'ignored' : '',
+    columns: [
+      { id: 'on', title: '忽略', fixed: true, value: r => ignored[kind].has(r.sku) ? 1 : 0, html: r => `<label class="switch"><input type="checkbox" data-sku="${esc(r.sku)}" ${ignored[kind].has(r.sku) ? 'checked' : ''}><span></span></label>` },
+      { id: 'sku', title: kind === 'pos' ? 'SKU' : '貨號', value: r => r.sku, html: r => `<span class="dim">${esc(r.sku)}</span>` },
+      { id: 'name', title: '品名', fixed: true, value: r => r.name, html: r => `<strong>${esc(r.name || '')}</strong>` },
+      { id: 'item_group', title: kind === 'pos' ? '品類' : '類別', value: r => r.item_group, html: r => esc(r.item_group || '') },
+    ] });
+  const draw = () => {
+    const q = params(), s = (q.q || '').trim().toLowerCase();
+    document.querySelectorAll('#iKinds button').forEach(b => b.classList.toggle('on', b.dataset.kind === kind));
+    const rows = all.filter(r => (!s || r.sku.toLowerCase().includes(s) || (r.name || '').toLowerCase().includes(s))
+      && (!q.show || (q.show === 'on') === ignored[kind].has(r.sku)));
+    table.setRows(rows);
+    $('iInfo').textContent = `目前資料裡共 ${all.length} 項 · 已忽略 ${all.filter(r => ignored[kind].has(r.sku)).length} 項 · 符合 ${rows.length} 項 · 打開開關的品項不會出現在明細表`;
+  };
+  $('iQ').value = p.q || ''; $('iShow').value = p.show || '';
+  $('iKinds').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) setHash('ignore', { kind: b.dataset.kind }); });
+  $('iQ').addEventListener('input', () => { patch({ q: $('iQ').value.trim() }); draw(); });
+  $('iShow').addEventListener('change', () => { patch({ show: $('iShow').value }); draw(); });
+  $('iTable').addEventListener('change', async e => {
+    const box = e.target.closest('input[data-sku]'); if (!box) return;
+    const sku = box.dataset.sku, on = box.checked, row = all.find(r => r.sku === sku);
+    box.disabled = true;
+    const { error } = await client.rpc('sd_set_ignore', { kind, sku, name: row?.name || null, on });
+    box.disabled = false;
+    if (error) { box.checked = !on; alertBox(`儲存失敗：${error.message}`); return; }
+    on ? ignored[kind].add(sku) : ignored[kind].delete(sku);
+    box.closest('tr')?.classList.toggle('ignored', on);
+    $('iKinds').querySelector(`[data-kind="${kind}"]`).textContent = `${kind === 'pos' ? 'POS' : 'D365'}（已忽略 ${ignored[kind].size}）`;
+    $('iInfo').textContent = $('iInfo').textContent.replace(/已忽略 \d+ 項/, `已忽略 ${all.filter(r => ignored[kind].has(r.sku)).length} 項`);
+  });
+  draw();
+}
+const alertBox = msg => { const el = document.createElement('p'); el.className = 'status error'; el.textContent = msg; $('view').prepend(el); setTimeout(() => el.remove(), 5000); };
 
 /* ---------- 匯入資料（管理員） ---------- */
 const ZONES = [

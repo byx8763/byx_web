@@ -1,8 +1,8 @@
 /* 資料中心：登入、權限檢查、五個頁面（銷售、外送、D365、POS、匯入）與缺漏提醒。
    沿用管理平台的 Supabase 登入（同一個網域共用 localStorage 的 health_public_key 與工作階段）。 */
-import { readSheet } from './sheets.mjs?v=20261211f';
-import { parseAny, dateRange } from './parsers.mjs?v=20261211f';
-import { dataTable } from './table.mjs?v=20261211f';
+import { readSheet } from './sheets.mjs?v=20261211g';
+import { parseAny, dateRange } from './parsers.mjs?v=20261211g';
+import { dataTable } from './table.mjs?v=20261211g';
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -358,7 +358,7 @@ async function deliveryPage(p, alive) {
 /* ---------- D365 原物料進出存 ---------- */
 const FLOWS = ['received', 'returned', 'transfer_in', 'transfer_out', 'waste', 'count_diff', 'other', 'usage', 'count_sheet_diff', 'other_diff', 'loss_total'];
 const MOVES = [['received', '有進貨'], ['returned', '有退貨'], ['transfer_in', '調撥借入'], ['transfer_out', '調撥借出'], ['waste', '有損耗'], ['count_diff', '有盤盈虧'], ['other', '其他'], ['count_sheet_diff', '盤點單差異']];
-const D365_TABLE = [['category', '類別'], ['sku', '貨號'], ['item_name', '品名'], ['unit', '單位'], ['opening', '期初結存', 1], ['received', '本期進貨', 1], ['returned', '本期退貨', 1], ['transfer_in', '調撥借入', 1], ['transfer_out', '調撥借出', 1], ['waste', '損耗', 1], ['count_diff', '總盤盈虧', 1], ['other', '其他', 1], ['usage', '銷售用量', 1], ['closing', '期末結存', 1], ['stock_days', '庫存天數', 1], ['w_pct', 'W 損耗率', 1], ['l_pct', 'L 盤盈虧率', 1], ['wl_pct', 'W+L', 1]];
+const D365_TABLE = [['sku', '貨號'], ['item_name', '品名'], ['unit', '單位'], ['opening', '期初結存', 1], ['received', '本期進貨', 1], ['returned', '本期退貨', 1], ['transfer_in', '調撥借入', 1], ['transfer_out', '調撥借出', 1], ['waste', '損耗', 1], ['count_diff', '總盤盈虧', 1], ['other', '其他', 1], ['usage', '銷售用量', 1], ['closing', '期末結存', 1], ['stock_days', '庫存天數', 1], ['w_pct', 'W 損耗率', 1], ['l_pct', 'L 盤盈虧率', 1], ['wl_pct', 'W+L', 1]];
 const noMove = r => MOVES.slice(0, 8).every(([k]) => !r[k]);
 async function d365Page(p, alive) {
   const last = latest('d365');
@@ -380,7 +380,6 @@ async function d365Page(p, alive) {
   }
   const items = [...m.values()];
   for (const a of items) { for (const k of FLOWS) a[k] = Math.round(a[k] * 1e4) / 1e4; const rate = v => a.usage ? v / a.usage : (v ? null : 0); a.w_pct = rate(a.waste); a.l_pct = rate(a.count_diff); a.wl_pct = rate(a.waste + a.count_diff); }
-  const cats = [...new Set(items.map(r => r.category).filter(Boolean))].sort();
   $('view').innerHTML = `
   <div class="summary">
     <div class="metric"><span>品項數</span><strong>${items.length}</strong><small>有異動 ${items.filter(r => !noMove(r)).length} 項 · ${days.size} 天</small></div>
@@ -389,21 +388,15 @@ async function d365Page(p, alive) {
     <div class="metric ${items.some(r => r.closing < 0) ? 'warn' : ''}"><span>期末結存為負</span><strong>${items.filter(r => r.closing < 0).length}</strong><small>為 0：${items.filter(r => !r.closing).length} 項</small></div>
   </div>
   <div class="card"><div class="sec-head"><div><h2>品項明細</h2><p class="muted">${from === to ? md(to) : `${md(from)} – ${md(to)}：期初取第一天、期末取最後一天，其餘加總`} · 可點欄位排序 · 篩選條件會保留在網址，可直接分享</p></div></div>
-    <div class="filters"><input type="search" id="fQ" placeholder="搜尋貨號或品名"><button class="secondary" id="fClear">清除篩選</button><span class="tools" id="dTools"><button class="secondary" id="csvBtn">匯出 CSV</button></span></div>
-    <div class="adv" style="grid-template-columns:repeat(2,minmax(0,260px))">
-      <label>產品類別<select id="fCat"><option value="">全部類別（${cats.length}）</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>
-      <label>子類別<select id="fSub"></select></label>
-    </div>
+    <div class="filters"><input type="search" id="fQ" list="fQList" placeholder="搜尋貨號或品名，例如 RM-001 或 撻皮" autocomplete="off"><datalist id="fQList">${items.map(r => `<option value="${esc(r.sku)}">${esc(r.item_name || '')}</option><option value="${esc(r.item_name || '')}">${esc(r.sku)}</option>`).join('')}</datalist><button class="secondary" id="fClear">清除篩選</button><span class="tools" id="dTools"><button class="secondary" id="csvBtn">匯出 CSV</button></span></div>
     <div class="chips" id="fMoves"><span class="chl">異動類型</span>${MOVES.map(([k, n]) => `<button type="button" class="chip" data-move="${k}">${n}</button>`).join('')}</div>
     <div class="chips" id="fApplied"></div>
     <div class="table-wrap" id="dTable"></div><p class="muted" id="dCount" style="margin-top:10px"></p></div>`;
-  const ids = { q: 'fQ', cat: 'fCat', sub: 'fSub' };
-  const subs = () => { const c = $('fCat').value; const list = [...new Set(items.filter(r => !c || r.category === c).map(r => r.subcategory).filter(Boolean))].sort(); $('fSub').innerHTML = `<option value="">全部子類別</option>${list.map(s => `<option>${esc(s)}</option>`).join('')}`; };
-  const fill = () => { const q = params(); $('fQ').value = q.q || ''; $('fCat').value = q.cat || ''; subs(); $('fSub').value = q.sub || ''; };
+  const ids = { q: 'fQ' };
+  const fill = () => { $('fQ').value = params().q || ''; };
   const filtered = () => {
     const q = params(), moves = (q.moves || '').split(',').filter(Boolean), s = (q.q || '').trim().toLowerCase();
     const rows = items.filter(r => (!s || r.sku.toLowerCase().includes(s) || (r.item_name || '').toLowerCase().includes(s))
-      && (!q.cat || r.category === q.cat) && (!q.sub || r.subcategory === q.sub)
       && (!moves.length || moves.some(k => r[k])));
     return { rows, moves };
   };
@@ -414,13 +407,12 @@ async function d365Page(p, alive) {
     columns: D365_TABLE.map(([k, t, isNum]) => ({ id: k, title: t, num: !!isNum, fixed: k === 'item_name',
       value: r => k.endsWith('_pct') ? (r[k] || null) : isNum ? (r[k] || null) : r[k],
       html: r => { const x = r[k];
-        if (k === 'category') return `<span class="tag cat">${esc(x || '')}</span>`;
         if (k === 'sku') return `<span class="dim">${esc(x)}</span>`;
         if (k === 'item_name') return `<strong>${esc(x || '')}</strong>`;
         if (!isNum) return esc(x || '');
         if (k.endsWith('_pct')) return x ? `<span class="${x > 0 ? 'neg' : 'up'}">${pctTxt(x)}</span>` : '—';
         return x ? `<span class="${x < 0 ? 'neg' : ''}">${fmt(x, 2)}</span>` : '—'; } })) });
-  const LABEL = { cat: '類別', sub: '子類別', q: '搜尋' };
+  const LABEL = { q: '搜尋' };
   const draw = () => {
     const { rows, moves } = filtered(), q = params();
     document.querySelectorAll('#fMoves [data-move]').forEach(b => b.classList.toggle('on', moves.includes(b.dataset.move)));
@@ -432,17 +424,17 @@ async function d365Page(p, alive) {
     $('dCount').textContent = `符合 ${rows.length} 筆（共 ${items.length} 項）`;
   };
   fill();
-  for (const [k, id] of Object.entries(ids)) $(id).addEventListener(id === 'fQ' || $(id).tagName === 'INPUT' ? 'input' : 'change', () => { const upd = { [k]: $(id).value.trim() }; if (k === 'cat') { upd.sub = ''; subs(); } patch(upd); draw(); });
+  for (const [k, id] of Object.entries(ids)) $(id).addEventListener(id === 'fQ' || $(id).tagName === 'INPUT' ? 'input' : 'change', () => { const upd = { [k]: $(id).value.trim() }; patch(upd); draw(); });
   $('fMoves').addEventListener('click', e => { const b = e.target.closest('[data-move]'); if (!b) return; const cur = new Set((params().moves || '').split(',').filter(Boolean)); cur.has(b.dataset.move) ? cur.delete(b.dataset.move) : cur.add(b.dataset.move); patch({ moves: [...cur].join(',') }); draw(); });
   $('fApplied').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.drop) patch({ [b.dataset.drop]: '', ...(b.dataset.drop === 'cat' ? { sub: '' } : {}) });
+    if (b.dataset.drop) patch({ [b.dataset.drop]: '' });
     else patch({ moves: (params().moves || '').split(',').filter(x => x && x !== b.dataset.dropmove).join(',') });
     fill(); draw();
   });
   $('fClear').addEventListener('click', () => { setHash('d365', { from: params().from, to: params().to }, true); fill(); draw(); });
-  $('csvBtn').addEventListener('click', () => csv(`D365_${store()}_${from}_${to}.csv`, ['類別', '子類別', ...D365_TABLE.slice(1).map(x => x[1])],
-    table.rows().map(r => [r.category, r.subcategory, ...D365_TABLE.slice(1).map(([k]) => k.endsWith('_pct') ? (r[k] === null ? '' : (r[k] * 100).toFixed(2) + '%') : r[k])])));
+  $('csvBtn').addEventListener('click', () => csv(`D365_${store()}_${from}_${to}.csv`, D365_TABLE.map(x => x[1]),
+    table.rows().map(r => [...D365_TABLE.map(([k]) => k.endsWith('_pct') ? (r[k] === null ? '' : (r[k] * 100).toFixed(2) + '%') : r[k])])));
   draw();
 }
 

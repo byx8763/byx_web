@@ -500,7 +500,7 @@ async function posPage(p, alive) {
 const ZONES = [
   { id: 'd365', title: 'D365 原物料進出存', note: '.xlsx・日期取自檔案內「開始日期／結束日期」，兩者必須是同一天，否則略過（不看檔名）', kinds: ['d365'] },
   { id: 'pos', title: 'POS 點購明細', note: '.XLS（R1003 報表）・日期取自檔案內「Date:」那一行（不看檔名）', kinds: ['pos'] },
-  { id: 'sales', title: '銷售資料（最終營業額）', note: '三份匯出報表（每日營業額、依通路、依時段），可一次全選。系統依表頭自動辨識，日期取自每一列的 DATE。<b>覆蓋更新</b>：檔案涵蓋的日期會整天換成新資料。匯入到上方選擇的門店。', kinds: ['sales_daily', 'sales_channel', 'sales_period'] },
+  { id: 'sales', title: '銷售資料（最終營業額）', note: '三份匯出報表（每日營業額、依通路、依時段），可一次全選。系統依表頭自動辨識，日期取自每一列的 DATE。<b>覆蓋更新</b>：檔案涵蓋的日期會整天換成新資料。門店從標題（或檔名）裡的中文店名辨識，找不到才用右上角選的門店。', kinds: ['sales_daily', 'sales_channel', 'sales_period'] },
   { id: 'delivery', title: '外送訂單（逐筆）', note: '外送中心匯出的 report_by-order_起日_迄日.xlsx。日期取自每筆的「落單時間」，訂單編號拆成店號／日期／店內訂單編號。<b>覆蓋更新</b>：檔案涵蓋的日期整天換成新資料。不存員工編號、外送員、分享、手機編號、門市留言、顧客電話、顧客地址（保留顧客詳細地址）。', kinds: ['delivery'] },
 ];
 const KIND_LABEL = { d365: 'D365', pos: 'POS', sales_daily: '每日營業額', sales_channel: '依通路', sales_period: '依時段', delivery: '外送訂單' };
@@ -536,13 +536,13 @@ async function importFiles(zone, files, table) {
     const set = (dates, summary, status, cls = '') => { tr.children[1].innerHTML = dates; tr.children[2].innerHTML = summary; tr.children[3].innerHTML = `<span class="tag ${cls}">${status}</span>`; };
     try {
       const rows = await readSheet(file);
-      const parsed = parseAny(rows, { fileName: file.name, defaultStore: store(), storeByName: name => nameToStore[name] || null });
+      const parsed = parseAny(rows, { fileName: file.name, defaultStore: store(), storeByName: name => nameToStore[name] || null, storeInText });
       if (!zone.kinds.includes(parsed.kind)) throw new Error(`這是「${parsed.label}」，請放到對應的區塊`);
       const ds = [...parsed.dates].sort();
       const dateTxt = ds.length === 1 ? slash(ds[0]) : `${slash(ds[0])} – ${slash(ds[ds.length - 1])}`;
       const cov = parsed.store === store() ? coverage[IMPORT_KIND[parsed.kind]] : await kindDates(parsed.store, IMPORT_KIND[parsed.kind]);
       const old = ds.filter(d => cov.has(d)).length;
-      set(dateTxt, `${KIND_LABEL[parsed.kind]} · ${esc(parsed.summary)}${parsed.store !== store() ? ` · 門店 ${esc(parsed.store)}` : ''}`, '上傳中…', 'cat');
+      set(dateTxt, `${KIND_LABEL[parsed.kind]} · ${esc(parsed.summary)}${parsed.storeSource ? ` · 門店 ${esc(parsed.store)} ${esc(storeNames[parsed.store] || '')}（${{ title: '從標題辨識', filename: '從檔名辨識', selector: '依右上角選單' }[parsed.storeSource]}）` : parsed.store !== store() ? ` · 門店 ${esc(parsed.store)}` : ''}`, '上傳中…', 'cat');
       const { error } = await client.rpc('sd_import', { kind: parsed.kind, store: parsed.store, dates: ds, rows: parsed.rows });
       if (error) throw error;
       const status = !old ? '已匯入' : ds.length === 1 ? '覆蓋舊資料' : `覆蓋 ${old} 天${ds.length - old ? `・新增 ${ds.length - old} 天` : ''}`;
@@ -556,6 +556,15 @@ async function importFiles(zone, files, table) {
   await loadCoverage();
   document.querySelectorAll('[data-db]').forEach(p => { p.innerHTML = dbLine(p.dataset.db); });
   renderGapCard();
+}
+// 在文字中找店名（最長的店名優先，避免「中正」誤配到「新竹中正」）。
+function storeInText(text) {
+  const t = String(text || '').replace(/\s+/g, '');
+  if (!t) return null;
+  const code = t.match(/TW[A-Z]\d{3}/);
+  if (code) return code[0];
+  const hit = Object.keys(nameToStore).filter(n => n.length >= 2 && t.includes(n)).sort((a, b) => b.length - a.length)[0];
+  return hit ? nameToStore[hit] : null;
 }
 async function kindDates(code, kind) {
   const { data } = await client.rpc('sd_coverage', { store: code });

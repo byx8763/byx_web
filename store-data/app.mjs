@@ -1,8 +1,8 @@
 /* 資料中心：登入、權限檢查、五個頁面（銷售、外送、D365、POS、匯入）與缺漏提醒。
    沿用管理平台的 Supabase 登入（同一個網域共用 localStorage 的 health_public_key 與工作階段）。 */
-import { readSheet } from './sheets.mjs?v=20261211g';
-import { parseAny, dateRange } from './parsers.mjs?v=20261211g';
-import { dataTable } from './table.mjs?v=20261211g';
+import { readSheet } from './sheets.mjs?v=20261211h';
+import { parseAny, dateRange } from './parsers.mjs?v=20261211h';
+import { dataTable } from './table.mjs?v=20261211h';
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -388,7 +388,7 @@ async function d365Page(p, alive) {
     <div class="metric ${items.some(r => r.closing < 0) ? 'warn' : ''}"><span>期末結存為負</span><strong>${items.filter(r => r.closing < 0).length}</strong><small>為 0：${items.filter(r => !r.closing).length} 項</small></div>
   </div>
   <div class="card"><div class="sec-head"><div><h2>品項明細</h2><p class="muted">${from === to ? md(to) : `${md(from)} – ${md(to)}：期初取第一天、期末取最後一天，其餘加總`} · 可點欄位排序 · 篩選條件會保留在網址，可直接分享</p></div></div>
-    <div class="filters"><input type="search" id="fQ" list="fQList" placeholder="搜尋貨號或品名，例如 RM-001 或 撻皮" autocomplete="off"><datalist id="fQList">${items.map(r => `<option value="${esc(r.sku)}">${esc(r.item_name || '')}</option><option value="${esc(r.item_name || '')}">${esc(r.sku)}</option>`).join('')}</datalist><button class="secondary" id="fClear">清除篩選</button><span class="tools" id="dTools"><button class="secondary" id="csvBtn">匯出 CSV</button></span></div>
+    <div class="filters"><input type="search" id="fQ" placeholder="搜尋貨號或品名，例如 RM-001 或 撻皮" autocomplete="off"><button class="secondary" id="fClear">清除篩選</button><span class="tools" id="dTools"><button class="secondary" id="csvBtn">匯出 CSV</button></span></div>
     <div class="chips" id="fMoves"><span class="chl">異動類型</span>${MOVES.map(([k, n]) => `<button type="button" class="chip" data-move="${k}">${n}</button>`).join('')}</div>
     <div class="chips" id="fApplied"></div>
     <div class="table-wrap" id="dTable"></div><p class="muted" id="dCount" style="margin-top:10px"></p></div>`;

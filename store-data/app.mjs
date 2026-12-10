@@ -1,8 +1,8 @@
 /* 資料中心：登入、權限檢查、五個頁面（銷售、外送、D365、POS、匯入）與缺漏提醒。
    沿用管理平台的 Supabase 登入（同一個網域共用 localStorage 的 health_public_key 與工作階段）。 */
-import { readSheet } from './sheets.mjs?v=20261211i';
-import { parseAny, dateRange } from './parsers.mjs?v=20261211i';
-import { dataTable } from './table.mjs?v=20261211i';
+import { readSheet } from './sheets.mjs?v=20261211j';
+import { parseAny, dateRange } from './parsers.mjs?v=20261211j';
+import { dataTable } from './table.mjs?v=20261211j';
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -117,9 +117,8 @@ async function loadCoverage() {
 }
 /* 忽略名單：只影響 D365 品項明細與 POS 商品明細的顯示。 */
 async function loadIgnored() {
-  const { data, error } = await client.from('sd_ignore').select('kind,sku');
   ignored = { d365: new Set(), pos: new Set() };
-  if (!error) for (const r of data) ignored[r.kind]?.add(r.sku);
+  try { for (const r of await fetchAll(() => client.from('sd_ignore').select('kind,sku').order('kind').order('sku'))) ignored[r.kind]?.add(r.sku); } catch {}
 }
 const hiddenNote = n => n ? ` · 忽略名單隱藏 ${n} 項${me.is_admin ? '（<a href="#ignore">管理</a>）' : ''}` : '';
 const latest = k => [...coverage[k]].sort().pop() || null;
@@ -522,8 +521,8 @@ async function posPage(p, alive) {
 /* ---------- 忽略名單（管理員） ---------- */
 async function ignorePage(p, alive) {
   head('忽略名單', '忽略名單', '');
-  const { data, error } = await client.rpc('sd_item_catalog');
-  if (error) throw error;
+  // 資料庫一次最多回 1000 筆，分頁抓完整清單。
+  const data = await fetchAll(() => client.rpc('sd_item_catalog').order('kind').order('sku'));
   await loadIgnored();
   if (!alive()) return;
   const kind = p.kind === 'pos' ? 'pos' : 'd365';

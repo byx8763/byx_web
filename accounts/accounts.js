@@ -34,18 +34,20 @@
     renderList();
   }
   // 可勾選的頁面（主畫面一律可看；帳號管理、登入紀錄只有管理員）。
-  const PAGE_CHOICES = [['staff','員工資料'],['health','員工體檢'],['coupons','優惠券查詢'],['restaurants','餐廳資料'],['delivery','外送訂單'],['sales','銷售報表'],['product','產品管理'],['revenue','營業額分析']];
+  // 「門店資料中心」（store-data/）預設不開通：舊帳號（pages 為 null）與新帳號都要管理員勾選才能用。
+  const PAGE_CHOICES = [['staff','員工資料'],['health','員工體檢'],['coupons','優惠券查詢'],['restaurants','餐廳資料'],['delivery','外送訂單'],['sales','銷售報表'],['product','產品管理'],['revenue','營業額分析'],['storedata','門店資料中心']];
   const ALL_PAGES = PAGE_CHOICES.map(([key]) => key);
-  const effectivePages = a => Array.isArray(a?.pages) ? a.pages : ALL_PAGES;
+  const DEFAULT_PAGES = ALL_PAGES.filter(key => key !== 'storedata');
+  const effectivePages = a => Array.isArray(a?.pages) ? a.pages : DEFAULT_PAGES;
   function pagesText(a) {
     if (a.is_admin) return '<span class="muted">全部</span>';
     const pages = effectivePages(a);
-    if (pages.length === ALL_PAGES.length) return '全部';
+    if (DEFAULT_PAGES.every(key => pages.includes(key))) return pages.includes('storedata') ? '全部＋門店資料中心' : '全部';
     if (!pages.length) return '<span class="unassigned">只有主畫面</span>';
     return esc(PAGE_CHOICES.filter(([key]) => pages.includes(key)).map(([, label]) => label).join('、'));
   }
   function renderPages(pages, admin) {
-    $('acctPages').innerHTML = PAGE_CHOICES.map(([key, label]) => `<label class="check"><input type="checkbox" name="page" value="${key}"${pages.includes(key) ? ' checked' : ''}${admin ? ' disabled' : ''}>${label}</label>`).join('');
+    $('acctPages').innerHTML = PAGE_CHOICES.map(([key, label]) => `<label class="check${key === 'storedata' ? ' page-optin' : ''}"><input type="checkbox" name="page" value="${key}"${pages.includes(key) || (admin && key === 'storedata') ? ' checked' : ''}${admin ? ' disabled' : ''}>${label}${key === 'storedata' ? '<small>（D365、POS、銷售、外送訂單；預設不開通）</small>' : ''}</label>`).join('');
     $('acctPageNote').textContent = admin ? '管理員可以看全部頁面' : '主畫面一律可看';
   }
   function storeText(codes) { return codes.length ? codes.map(c => esc(window.StoreDirectory.shortName(c))).join('、') : '<span class="muted">—</span>'; }

@@ -160,6 +160,9 @@ function applyPageAccess() {
     const first = (PAGE_GROUPS[button.dataset.tabGroup] || []).find(canView);
     button.hidden = !first; if (first) button.dataset.page = first;
   });
+  // 門店資料中心要另外開通（pages 為 null 的舊帳號不會自動取得）。
+  const storeData = document.getElementById('storeDataLink');
+  if (storeData) storeData.hidden = !(me.is_admin || (Array.isArray(me.pages) && me.pages.includes('storedata')));
   document.body.classList.add('access-ready');
   if (typeof currentPage !== 'undefined' && !canView(currentPage)) showPage('home');
 }

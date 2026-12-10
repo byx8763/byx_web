@@ -1,8 +1,8 @@
 /* 資料中心：登入、權限檢查、五個頁面（銷售、外送、D365、POS、匯入）與缺漏提醒。
    沿用管理平台的 Supabase 登入（同一個網域共用 localStorage 的 health_public_key 與工作階段）。 */
-import { readSheet } from './sheets.mjs?v=20261211c';
-import { parseAny, dateRange } from './parsers.mjs?v=20261211c';
-import { dataTable } from './table.mjs?v=20261211c';
+import { readSheet } from './sheets.mjs?v=20261211d';
+import { parseAny, dateRange } from './parsers.mjs?v=20261211d';
+import { dataTable } from './table.mjs?v=20261211d';
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -128,11 +128,12 @@ function computeGaps() {
 function renderGapAlert() {
   const el = $('gapAlert'), badge = $('gapBadge');
   if (!gaps || !gaps.list.length) { el.hidden = true; badge.hidden = true; return; }
+  // 頂端提醒只在「匯入資料」頁顯示；側欄的數字一直顯示。
   const parts = KINDS.filter(([k]) => gaps.per[k].length).map(([k, n]) => `${n} 缺 ${gaps.per[k].length} 天`);
   const first = gaps.list[gaps.list.length - 1];
   el.innerHTML = `⚠️ <strong>資料缺漏提醒：</strong>${esc(storeLabel())} ${parts.join('、')}（最早從 ${md(first)} 起）。` +
     (me.is_admin ? '<a href="#import" data-gap-link>查看缺漏清單 →</a>' : '<span>請通知管理員匯入。</span>');
-  el.hidden = false;
+  el.hidden = page() !== 'import' || !me.is_admin;
   badge.textContent = gaps.list.length; badge.hidden = !me.is_admin;
   el.querySelector('[data-gap-link]')?.addEventListener('click', () => setTimeout(() => $('gap')?.scrollIntoView({ behavior: 'smooth' }), 300));
 }
@@ -152,6 +153,7 @@ async function route() {
   let p = page();
   if (!PAGES[p] || (p === 'import' && !me.is_admin)) p = 'sales';
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === p));
+  renderGapAlert();
   const token = ++routeToken;
   $('dateTools').innerHTML = ''; $('view').innerHTML = '<p class="empty">讀取中…</p>';
   try { await PAGES[p](params(), () => token === routeToken); }
@@ -450,38 +452,37 @@ async function posPage(p, alive) {
   const last = latest('pos');
   head('POS', '點購明細', '');
   if (!last) return empty('pos');
-  const date = p.date || last;
-  rangeTools(date, date, true);
-  const [{ data: dayRows, error }, series] = await Promise.all([
-    client.from('sd_pos_daily').select('*').eq('store_code', store()).eq('biz_date', date).limit(1),
-    fetchAll(() => client.from('sd_pos_daily').select('biz_date,total_sales').eq('store_code', store()).gt('biz_date', addDays(date, -63)).lte('biz_date', date).order('biz_date')),
-  ]);
-  if (error) throw error;
+  const to = p.to || p.date || last, from = p.from || p.date || to;
+  rangeTools(from, to);
+  const days = await fetchAll(() => client.from('sd_pos_daily').select('biz_date,dine_qty,dine_amt,take_qty,take_amt,deliv_qty,deliv_amt,groups,items,discounts').eq('store_code', store()).gte('biz_date', from).lte('biz_date', to).order('biz_date'));
   if (!alive()) return;
   $('subtitle').innerHTML = `${esc(storeLabel())} · 資料範圍 ${slash(earliest('pos'))} – ${slash(last)}（${coverage.pos.size} 天）`;
-  const d = dayRows?.[0];
-  if (!d) { $('view').innerHTML = `<div class="card empty">${slash(date)} 沒有 POS 資料。</div>`; return; }
-  const chTot = (d.dine_amt || 0) + (d.take_amt || 0) + (d.deliv_amt || 0);
-  const vals = series.map(r => r.total_sales || 0);
-  const mx = series.reduce((a, r) => !a || r.total_sales > a.total_sales ? r : a, null), mn = series.reduce((a, r) => !a || r.total_sales < a.total_sales ? r : a, null);
-  const disc = [...(d.discounts || [])].sort((a, b) => a.amount - b.amount);
+  if (!days.length) { $('view').innerHTML = `<div class="card empty">${from === to ? slash(from) : `${slash(from)} – ${slash(to)}`} 沒有 POS 資料。</div>`; return; }
+  // 多天時：數量、金額、折扣加總；同一個 SKU（含選項）合併成一列。
+  const K = ['dq', 'da', 'tq', 'ta', 'lq', 'la', 'mq'];
+  const add = (m, key, base, src) => { let x = m.get(key); if (!x) m.set(key, x = { ...base, ...Object.fromEntries(K.map(k => [k, 0])) }); for (const k of K) x[k] += src[k] || 0; return x; };
+  const itemMap = new Map(), groupMap = new Map(), discMap = new Map();
+  const d = { dine_qty: 0, dine_amt: 0, take_qty: 0, take_amt: 0, deliv_qty: 0, deliv_amt: 0 };
+  for (const day of days) {
+    for (const k of Object.keys(d)) d[k] += day[k] || 0;
+    for (const it of day.items || []) add(itemMap, it.sku + '|' + (it.mod || ''), { group: it.group, sku: it.sku, name: it.name, mod: it.mod, price: it.price }, it).price = it.price;
+    for (const g of day.groups || []) add(groupMap, g.group || '', { group: g.group }, g);
+    for (const x of day.discounts || []) discMap.set(x.name, (discMap.get(x.name) || 0) + (x.amount || 0));
+  }
+  d.items = [...itemMap.values()]; d.groups = [...groupMap.values()];
+  const date = to, rangeTxt = from === to ? `${md(to)}（${wd(to)}）` : `${md(from)} – ${md(to)} · ${days.length} 天`;
+  const chTot = d.dine_amt + d.take_amt + d.deliv_amt;
+  const disc = [...discMap].map(([name, amount]) => ({ name, amount })).sort((a, b) => a.amount - b.amount);
   const groups = (d.groups || []).map(g => g.group).filter(Boolean);
   $('view').innerHTML = `
   <div class="summary">
-    <div class="metric"><span>POS 報表金額</span><strong>${money(d.total_sales)}</strong><small>${md(date)}（${wd(date)}）· 稅額 ${money(d.tax)} · 非最終營業額</small></div>
     <div class="metric"><span>內用</span><strong>${money(d.dine_amt)}</strong><small>${fmt(d.dine_qty)} 件 · ${pctTxt(chTot ? d.dine_amt / chTot : NaN)}</small></div>
     <div class="metric"><span>外帶 / 自取</span><strong>${money(d.take_amt)}</strong><small>${fmt(d.take_qty)} 件 · ${pctTxt(chTot ? d.take_amt / chTot : NaN)}</small></div>
     <div class="metric"><span>外送</span><strong>${money(d.deliv_amt)}</strong><small>${fmt(d.deliv_qty)} 件 · ${pctTxt(chTot ? d.deliv_amt / chTot : NaN)}</small></div>
   </div>
-  <div class="grid2">
-    <div class="card"><h2>每日 POS 報表金額</h2><p class="muted">近 63 天 · 深色為週五、週六 · 最終營業額請看「銷售資料」</p>
-      ${bars(vals, { cls: i => [5, 6].includes(new Date(series[i].biz_date + 'T00:00:00Z').getUTCDay()) ? 'we' : '', title: i => `${md(series[i].biz_date)}（${wd(series[i].biz_date)}）${fmt(vals[i])}` })}
-      ${axis(series.map(r => md(r.biz_date)))}
-      <div class="summary" style="margin-top:14px"><div><span class="muted">平均</span><strong style="display:block">${money(sum(vals, x => x) / vals.length)}</strong></div><div><span class="muted">最高 ${md(mx.biz_date)}</span><strong style="display:block">${money(mx.total_sales)}</strong></div><div><span class="muted">最低 ${md(mn.biz_date)}</span><strong style="display:block">${money(mn.total_sales)}</strong></div></div></div>
-    <div class="card"><h2>折扣明細</h2><p class="muted">${md(date)} · 合計 ${money(sum(disc, x => x.amount))}</p><div class="dlist" style="margin-top:8px">
+    <div class="card"><h2>折扣明細</h2><p class="muted">${rangeTxt} · 合計 ${money(sum(disc, x => x.amount))}</p><div class="dlist" style="margin-top:8px">
       ${disc.map(x => `<div><span>${esc(x.name)}</span><span class="neg">${fmt(x.amount)}</span></div>`).join('') || '<p class="dim">沒有折扣</p>'}</div></div>
-  </div>
-  <div class="card"><div class="sec-head"><div><h2>商品明細</h2><p class="muted">${md(date)} · 共 ${(d.items || []).length} 個 SKU</p></div><div class="tabs" id="pTabs"><button type="button" data-tab="">商品</button><button type="button" data-tab="group">品類小計</button></div></div>
+  <div class="card"><div class="sec-head"><div><h2>商品明細</h2><p class="muted">${rangeTxt} · 共 ${d.items.length} 個 SKU</p></div><div class="tabs" id="pTabs"><button type="button" data-tab="">商品</button><button type="button" data-tab="group">品類小計</button></div></div>
     <div class="filters"><input type="search" id="pQ" placeholder="搜尋 SKU 或商品名稱"><select id="pGroup"><option value="">全部品類</option>${groups.map(g => `<option>${esc(g)}</option>`).join('')}</select><span class="tools"><span id="pToolsI"></span><span id="pToolsG"></span><button class="secondary" id="csvBtn">匯出 CSV</button></span></div>
     <div class="table-wrap" id="pTable"></div><div class="table-wrap" id="pGTable"></div></div>`;
   const COLS = [['dq', '內用 數量'], ['da', '內用 金額'], ['tq', '外帶 數量'], ['ta', '外帶 金額'], ['lq', '外送 數量'], ['la', '外送 金額']];
@@ -513,8 +514,8 @@ async function posPage(p, alive) {
   $('pQ').addEventListener('input', () => { patch({ q: $('pQ').value.trim() }); draw(); });
   $('pGroup').addEventListener('change', () => { patch({ group: $('pGroup').value }); draw(); });
   $('csvBtn').addEventListener('click', () => params().tab === 'group'
-    ? csv(`POS品類_${store()}_${date}.csv`, ['品類', ...COLS.map(c => c[1])], groupsT.rows().map(g => [g.group, ...COLS.map(([k]) => g[k])]))
-    : csv(`POS商品_${store()}_${date}.csv`, ['品類', 'SKU', '商品名稱', '選項', '單價', ...COLS.map(c => c[1])], itemsT.rows().map(it => [it.group, it.sku, it.name, it.mod, it.price, ...COLS.map(([k]) => it[k])])));
+    ? csv(`POS品類_${store()}_${from}_${to}.csv`, ['品類', ...COLS.map(c => c[1])], groupsT.rows().map(g => [g.group, ...COLS.map(([k]) => g[k])]))
+    : csv(`POS商品_${store()}_${from}_${to}.csv`, ['品類', 'SKU', '商品名稱', '選項', '單價', ...COLS.map(c => c[1])], itemsT.rows().map(it => [it.group, it.sku, it.name, it.mod, it.price, ...COLS.map(([k]) => it[k])])));
   draw();
 }
 

@@ -15,6 +15,10 @@
 
 帳號的管理金鑰只放在 Azure Function App 的設定（Key Vault 參照）：`SUPABASE_SECRET_KEY`、`ENTRA_TENANT_ID`、`ENTRA_TENANT_DOMAIN`、`ENTRA_ADMIN_CLIENT_ID`、`ENTRA_ADMIN_CLIENT_SECRET`。網頁和 GitHub 不含任何金鑰。
 
+## 資料中心的公司登入
+
+資料中心（`store-data/`）支援兩種登入：電子郵件密碼（Supabase，直接查詢，受 RLS 保護）與公司登入（Azure）。公司登入沿用管理平台的 Azure 登入：同一個分頁已在管理平台用公司登入時會自動進入；回呼網址使用管理平台首頁，不需要另外在 Entra 註冊。公司登入的資料讀寫經由 Azure 後端的 `store-data/{resource}` API，後端依帳號重做和資料庫相同的權限判斷（管理員或勾選「資料中心」、只看所屬店、匯入與忽略名單只限管理員）。
+
 ## 到期日算法
 
 輸入當前年齡，之後每年 1 月 1 日自動加一。勞工體檢以目前年齡套用：未滿 40 歲 5 年、40 至 64 歲 3 年、65 歲以上 1 年；年齡跨越門檻時會重新計算。供膳體檢為 1 年。距到期日 30 天內或已逾期顯示提醒；同一員工同時有逾期及即將到期，以逾期計數。閏日往後加年時使用該年 2 月最後一天。

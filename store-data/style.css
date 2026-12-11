@@ -18,6 +18,8 @@ body:not(.pending) #gateStatus{display:none}
 .brand-text{color:#a32128;font-weight:800;margin-bottom:14px}
 .login label{display:block;font-weight:700;font-size:.9rem;margin-top:16px}.login input{width:100%;margin-top:7px}
 .login button{width:100%;margin-top:14px}
+.or{display:flex;align-items:center;gap:10px;color:#9a8f8d;font-size:.8rem;margin-top:16px}.or::before,.or::after{content:"";flex:1;border-top:1px solid #e6dddb}
+.login .or+button{margin-top:10px}
 .lock{width:min(440px,100%);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:36px}
 .lock-icon{width:56px;height:56px;border-radius:50%;background:#fce9e7;display:grid;place-items:center;font-size:1.6rem}
 .row-buttons{display:flex;gap:10px;margin-top:8px}

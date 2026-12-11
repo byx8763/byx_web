@@ -1,8 +1,10 @@
 /* 資料中心：登入、權限檢查、五個頁面（銷售、外送、D365、POS、匯入）與缺漏提醒。
-   沿用管理平台的 Supabase 登入（同一個網域共用 localStorage 的 health_public_key 與工作階段）。 */
-import { readSheet } from './sheets.mjs?v=20261211j';
-import { parseAny, dateRange } from './parsers.mjs?v=20261211j';
-import { dataTable } from './table.mjs?v=20261211j';
+   兩種登入都沿用管理平台的登入（同一個網域）：
+   - Supabase：共用 localStorage 的 health_public_key 與工作階段，直接查 Supabase（RLS 保護）。
+   - Azure（公司登入）：共用管理平台的 MSAL 登入（同一分頁的 sessionStorage），經由 Azure 後端的 store-data API 讀寫。 */
+import { readSheet } from './sheets.mjs?v=20261212a';
+import { parseAny, dateRange } from './parsers.mjs?v=20261212a';
+import { dataTable } from './table.mjs?v=20261212a';
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -29,7 +31,7 @@ const dur = s => { if (s === null || s === undefined) return ''; const a = Math.
 const tsSec = ts => ts ? Date.parse(ts.replace(' ', 'T') + 'Z') / 1000 : null;
 const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
-let client = null, me = null, stores = [], storeNames = {}, nameToStore = {}, coverage = {}, gaps = null;
+let client = null, identity = null, authMode = '', me = null, stores = [], storeNames = {}, nameToStore = {}, coverage = {}, gaps = null;
 let ignored = { d365: new Set(), pos: new Set() };
 
 /* ---------- 登入 ---------- */
@@ -55,33 +57,117 @@ function showGate(which, status = '') {
   $('gateStatus').textContent = status;
 }
 async function start() {
-  await new Promise(r => window.supabase ? r() : window.addEventListener('load', r, { once: true }));
+  await new Promise(r => document.readyState === 'complete' ? r() : window.addEventListener('load', r, { once: true }));
+  try { await initAzure(); } catch (e) { identity = null; azureError = e.message; }
   try {
+    // 和管理平台一樣：這個分頁已用公司登入（Azure）時優先使用。
+    if (identity && identity.getAllAccounts().length === 1) { authMode = 'azure'; return await enter(); }
     const key = localStorage.getItem('health_public_key');
     if (key) {
       initialize(key);
       const { data } = await client.auth.getSession();
-      if (data.session) { const check = await client.auth.getUser(); if (!check.error) return enter(); await client.auth.signOut({ scope: 'local' }); }
+      if (data.session) { const check = await client.auth.getUser(); if (!check.error) { authMode = 'supabase'; return await enter(); } await client.auth.signOut({ scope: 'local' }); }
     }
-  } catch (e) { $('loginError').textContent = e.message; }
+  } catch (e) { authMode = ''; $('loginError').textContent = e.message; }
   showGate('login');
 }
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault(); $('loginError').textContent = ''; $('loginBtn').disabled = true;
-  try { await login($('email').value.trim(), $('password').value); $('password').value = ''; await enter(); }
+  try { await login($('email').value.trim(), $('password').value); $('password').value = ''; authMode = 'supabase'; await enter(); }
   catch (err) { $('loginError').textContent = err.message; }
   finally { $('loginBtn').disabled = false; }
 });
-document.querySelectorAll('[data-logout]').forEach(b => b.addEventListener('click', async () => { try { await client?.auth.signOut(); } catch {} location.reload(); }));
+$('azureLoginBtn').addEventListener('click', async () => {
+  $('loginError').textContent = ''; $('azureLoginBtn').disabled = true;
+  try { await azureLogin(); } catch (err) { $('loginError').textContent = '公司登入失敗：' + err.message; $('azureLoginBtn').disabled = false; }
+});
+document.querySelectorAll('[data-logout]').forEach(b => b.addEventListener('click', async () => {
+  if (authMode === 'azure' && identity) {
+    const account = identity.getActiveAccount() || identity.getAllAccounts()[0];
+    try { await identity.logoutRedirect({ account, postLogoutRedirectUri: SITE_ROOT }); return; } catch {}
+  }
+  try { await client?.auth.signOut({ scope: 'local' }); } catch {}
+  location.reload();
+}));
+
+/* ---------- 公司登入（Azure，MSAL） ---------- */
+// 回呼網址用管理平台首頁（已在 Entra 註冊）；首頁收到登入結果後，MSAL 會自動帶回資料中心完成登入。
+const SITE_ROOT = new URL('../', location.href).href;
+let azureError = '';
+async function initAzure() {
+  const config = window.AZURE_SITE_CONFIG;
+  if (!window.msal || !config?.clientId || !config.authority || !config.apiScope) throw new Error('無法載入公司登入元件');
+  identity = new msal.PublicClientApplication({ auth: { clientId: config.clientId, authority: config.authority, knownAuthorities: ['byx8763.ciamlogin.com', '97935547-4042-437f-a246-c02a6145f53f.ciamlogin.com'], redirectUri: SITE_ROOT }, cache: { cacheLocation: 'sessionStorage' } });
+  await identity.initialize();
+  const result = await identity.handleRedirectPromise();
+  if (result?.account) identity.setActiveAccount(result.account);
+}
+async function azureLogin() {
+  if (!identity) throw new Error('公司登入服務無法使用' + (azureError ? '：' + azureError : ''));
+  await identity.loginRedirect({ scopes: [window.AZURE_SITE_CONFIG.apiScope], redirectStartPage: location.href });
+}
+async function api(path, method = 'GET', body) {
+  const accounts = identity?.getAllAccounts() || [];
+  if (accounts.length !== 1) throw new Error('登入已過期，請重新登入');
+  const scopes = [window.AZURE_SITE_CONFIG.apiScope];
+  let token;
+  try { token = (await identity.acquireTokenSilent({ account: accounts[0], scopes })).accessToken; }
+  catch (error) {
+    if (error instanceof msal.InteractionRequiredAuthError) { await identity.acquireTokenRedirect({ account: accounts[0], scopes, redirectStartPage: location.href }); return new Promise(() => {}); }
+    throw error;
+  }
+  const res = await fetch(window.AZURE_SITE_CONFIG.apiBase + '/store-data/' + path, { method, headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  let data; try { data = await res.json(); } catch { throw new Error(`資料服務發生錯誤（${res.status}）`); }
+  if (path === 'me' && (res.status === 401 || res.status === 403)) return null; // 沒有帳號或尚未開通 → 顯示「沒有使用權限」
+  if (res.status === 404) throw new Error('Azure 後端尚未更新資料中心功能，請聯絡管理員部署');
+  if (!res.ok) throw new Error(data.error || '資料服務發生錯誤');
+  return data;
+}
+
+/* ---------- 資料存取：Supabase 登入直接查詢，Azure 登入經由後端 ---------- */
+// 欄位與排序和 Azure 後端 store-data.mjs 的 READS 相同。
+const FLOWS = ['received', 'returned', 'transfer_in', 'transfer_out', 'waste', 'count_diff', 'other', 'usage', 'count_sheet_diff', 'other_diff', 'loss_total'];
+const READS = {
+  sales_daily: ['sd_sales_daily', 'biz_date,weekday,sales,ly_sales,tc,ta', q => q.order('biz_date')],
+  sales_channel: ['sd_sales_channel', 'biz_date,channel,sales,tc', q => q.order('biz_date')],
+  sales_period: ['sd_sales_period', 'biz_date,period,sales,tc', q => q.order('biz_date')],
+  delivery: ['sd_delivery_orders', '*', q => q.order('ordered_at', { ascending: false }).order('reg_order_id')],
+  d365: ['sd_d365_inventory', 'biz_date,sku,item_name,category,subcategory,unit,opening,closing,stock_days,' + FLOWS.join(','), q => q.order('biz_date').order('sku')],
+  pos: ['sd_pos_daily', 'biz_date,dine_qty,dine_amt,take_qty,take_amt,deliv_qty,deliv_amt,groups,items,discounts', q => q.order('biz_date')],
+};
+const qs = o => new URLSearchParams(o).toString();
+const azure = () => authMode === 'azure';
+const must = ({ data, error }) => { if (error) throw error; return data; };
+const db = {
+  async me() {
+    if (azure()) return api('me');
+    const { data: u } = await client.auth.getUser();
+    const a = must(await client.from('accounts').select('email,display_name,is_admin,pages,disabled').eq('supabase_user_id', u.user.id).limit(1))?.[0];
+    return a && !a.disabled && (a.is_admin || (Array.isArray(a.pages) && a.pages.includes('storedata'))) ? a : null;
+  },
+  async stores() {
+    if (azure()) return api('stores');
+    const { data } = await client.rpc('sd_stores'); return (data || []).map(r => r.store_code);
+  },
+  coverage: async code => azure() ? api('coverage?' + qs({ store: code })) : must(await client.rpc('sd_coverage', { store: code })) || [],
+  rows(kind, code, from, to) {
+    if (azure()) return api('rows?' + qs({ kind, store: code, from, to }));
+    const [table, cols, order] = READS[kind];
+    return fetchAll(() => order(client.from(table).select(cols).eq('store_code', code).gte('biz_date', from).lte('biz_date', to)));
+  },
+  ignored: () => azure() ? api('ignore') : fetchAll(() => client.from('sd_ignore').select('kind,sku').order('kind').order('sku')),
+  // 資料庫一次最多回 1000 筆，Supabase 版分頁抓完整清單。
+  catalog: () => azure() ? api('catalog') : fetchAll(() => client.rpc('sd_item_catalog').order('kind').order('sku')),
+  setIgnore: async (kind, sku, name, on) => azure() ? api('ignore', 'PUT', { kind, sku, name, on }) : must(await client.rpc('sd_set_ignore', { kind, sku, name, on })),
+  importRows: async (kind, code, dates, rows) => azure() ? api('import', 'POST', { kind, store: code, dates, rows }) : must(await client.rpc('sd_import', { kind, store: code, dates, rows })),
+};
 
 async function enter() {
-  const { data: u } = await client.auth.getUser();
-  const { data: rows, error } = await client.from('accounts').select('email,display_name,is_admin,pages,disabled').eq('supabase_user_id', u.user.id).limit(1);
-  if (error) throw error;
-  me = rows?.[0];
-  if (!me || me.disabled || !(me.is_admin || (Array.isArray(me.pages) && me.pages.includes('storedata')))) return showGate('denied');
+  me = await db.me();
+  if (!me) return showGate('denied');
   document.body.classList.remove('pending'); $('gate').hidden = true; $('app').hidden = false;
-  const name = me.display_name || me.email || '—';
+  const account = authMode === 'azure' ? identity.getActiveAccount() || identity.getAllAccounts()[0] : null;
+  const name = me.display_name || me.email || account?.name || account?.username || '—';
   $('whoName').textContent = name; $('avatar').textContent = name.slice(0, 1); $('whoRole').textContent = me.is_admin ? '管理員' : '一般帳號';
   document.querySelectorAll('[data-admin]').forEach(el => { el.hidden = !me.is_admin; });
   await loadStores();
@@ -97,8 +183,7 @@ async function loadStores() {
     const list = await (await fetch('../restaurants/stores.json')).json();
     for (const s of list) { storeNames[s.id] = s.name.replace(/餐廳$/, ''); nameToStore[storeNames[s.id]] = s.id; }
   } catch {}
-  const { data } = await client.rpc('sd_stores');
-  stores = [...new Set([DEFAULT_STORE, ...(data || []).map(r => r.store_code)])].sort();
+  stores = [...new Set([DEFAULT_STORE, ...await db.stores()])].sort();
   const saved = localStorage.getItem('sd_store');
   $('store').innerHTML = byName(stores).map(storeOption).join('');
   $('store').value = stores.includes(saved) ? saved : DEFAULT_STORE;
@@ -110,15 +195,16 @@ const storeLabel = () => nameOf(store());
 const byName = list => [...list].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-Hant'));
 const storeOption = c => `<option value="${c}" title="${c}">${esc(nameOf(c))}</option>`;
 async function loadCoverage() {
-  const { data, error } = await client.rpc('sd_coverage', { store: store() });
+  let data = [];
+  try { data = await db.coverage(store()); } catch {}
   coverage = Object.fromEntries(KINDS.map(([k]) => [k, new Set()]));
-  if (!error) for (const r of data) coverage[r.kind]?.add(r.biz_date);
+  for (const r of data) coverage[r.kind]?.add(r.biz_date);
   computeGaps(); renderGapAlert();
 }
 /* 忽略名單：只影響 D365 品項明細與 POS 商品明細的顯示。 */
 async function loadIgnored() {
   ignored = { d365: new Set(), pos: new Set() };
-  try { for (const r of await fetchAll(() => client.from('sd_ignore').select('kind,sku').order('kind').order('sku'))) ignored[r.kind]?.add(r.sku); } catch {}
+  try { for (const r of await db.ignored()) ignored[r.kind]?.add(r.sku); } catch {}
 }
 const hiddenNote = n => n ? ` · 忽略名單隱藏 ${n} 項${me.is_admin ? '（<a href="#ignore">管理</a>）' : ''}` : '';
 const latest = k => [...coverage[k]].sort().pop() || null;
@@ -205,9 +291,9 @@ async function salesPage(p, alive) {
   const loadFrom = [from, addDays(to, -34), monthStart(to)].sort()[0];
   const s = store();
   const [daily, chan, per] = await Promise.all([
-    fetchAll(() => client.from('sd_sales_daily').select('biz_date,weekday,sales,ly_sales,tc,ta').eq('store_code', s).gte('biz_date', loadFrom).lte('biz_date', to).order('biz_date')),
-    fetchAll(() => client.from('sd_sales_channel').select('biz_date,channel,sales,tc').eq('store_code', s).gte('biz_date', from).lte('biz_date', to).order('biz_date')),
-    fetchAll(() => client.from('sd_sales_period').select('biz_date,period,sales,tc').eq('store_code', s).gte('biz_date', from).lte('biz_date', to).order('biz_date')),
+    db.rows('sales_daily', s, loadFrom, to),
+    db.rows('sales_channel', s, from, to),
+    db.rows('sales_period', s, from, to),
   ]);
   if (!alive()) return;
   const inRange = daily.filter(r => r.biz_date >= from && r.biz_date <= to);
@@ -283,7 +369,7 @@ async function deliveryPage(p, alive) {
   if (!last) return empty('delivery');
   const to = p.to || last, from = p.from || monthStart(to);
   rangeTools(from, to);
-  const orders = await fetchAll(() => client.from('sd_delivery_orders').select('*').eq('store_code', store()).gte('biz_date', from).lte('biz_date', to).order('ordered_at', { ascending: false }).order('reg_order_id'));
+  const orders = await db.rows('delivery', store(), from, to);
   if (!alive()) return;
   if (!orders.length) { $('view').innerHTML = '<div class="card empty">這段期間沒有外送訂單。</div>'; return; }
   const manual = orders.filter(o => !isThird(o)), late = orders.filter(isLate), flagged = orders.filter(over10);
@@ -364,7 +450,6 @@ async function deliveryPage(p, alive) {
 }
 
 /* ---------- D365 原物料進出存 ---------- */
-const FLOWS = ['received', 'returned', 'transfer_in', 'transfer_out', 'waste', 'count_diff', 'other', 'usage', 'count_sheet_diff', 'other_diff', 'loss_total'];
 const MOVES = [['received', '有進貨'], ['returned', '有退貨'], ['transfer_in', '調撥借入'], ['transfer_out', '調撥借出'], ['waste', '有損耗'], ['count_diff', '有盤盈虧'], ['other', '其他'], ['count_sheet_diff', '盤點單差異']];
 const D365_TABLE = [['sku', '貨號'], ['item_name', '品名'], ['unit', '單位'], ['opening', '期初結存', 1], ['received', '本期進貨', 1], ['returned', '本期退貨', 1], ['transfer_in', '調撥借入', 1], ['transfer_out', '調撥借出', 1], ['waste', '損耗', 1], ['count_diff', '總盤盈虧', 1], ['other', '其他', 1], ['usage', '銷售用量', 1], ['closing', '期末結存', 1], ['stock_days', '庫存天數', 1], ['w_pct', 'W 損耗率', 1], ['l_pct', 'L 盤盈虧率', 1], ['wl_pct', 'W+L', 1]];
 const noMove = r => MOVES.slice(0, 8).every(([k]) => !r[k]);
@@ -374,7 +459,7 @@ async function d365Page(p, alive) {
   if (!last) return empty('d365');
   const to = p.to || last, from = p.from || to;
   rangeTools(from, to);
-  const raw = await fetchAll(() => client.from('sd_d365_inventory').select('biz_date,sku,item_name,category,subcategory,unit,opening,closing,stock_days,' + FLOWS.join(',')).eq('store_code', store()).gte('biz_date', from).lte('biz_date', to).order('biz_date').order('sku'));
+  const raw = await db.rows('d365', store(), from, to);
   if (!alive()) return;
   $('subtitle').innerHTML = `${esc(storeLabel())} · 資料範圍 ${slash(earliest('d365'))} – ${slash(last)}（${coverage.d365.size} 天）`;
   const days = new Set(raw.map(r => r.biz_date));
@@ -453,7 +538,7 @@ async function posPage(p, alive) {
   if (!last) return empty('pos');
   const to = p.to || p.date || last, from = p.from || p.date || to;
   rangeTools(from, to);
-  const days = await fetchAll(() => client.from('sd_pos_daily').select('biz_date,dine_qty,dine_amt,take_qty,take_amt,deliv_qty,deliv_amt,groups,items,discounts').eq('store_code', store()).gte('biz_date', from).lte('biz_date', to).order('biz_date'));
+  const days = await db.rows('pos', store(), from, to);
   if (!alive()) return;
   $('subtitle').innerHTML = `${esc(storeLabel())} · 資料範圍 ${slash(earliest('pos'))} – ${slash(last)}（${coverage.pos.size} 天）`;
   if (!days.length) { $('view').innerHTML = `<div class="card empty">${from === to ? slash(from) : `${slash(from)} – ${slash(to)}`} 沒有 POS 資料。</div>`; return; }
@@ -521,8 +606,7 @@ async function posPage(p, alive) {
 /* ---------- 忽略名單（管理員） ---------- */
 async function ignorePage(p, alive) {
   head('忽略名單', '忽略名單', '');
-  // 資料庫一次最多回 1000 筆，分頁抓完整清單。
-  const data = await fetchAll(() => client.rpc('sd_item_catalog').order('kind').order('sku'));
+  const data = await db.catalog();
   await loadIgnored();
   if (!alive()) return;
   const kind = p.kind === 'pos' ? 'pos' : 'd365';
@@ -557,7 +641,8 @@ async function ignorePage(p, alive) {
     const box = e.target.closest('input[data-sku]'); if (!box) return;
     const sku = box.dataset.sku, on = box.checked, row = all.find(r => r.sku === sku);
     box.disabled = true;
-    const { error } = await client.rpc('sd_set_ignore', { kind, sku, name: row?.name || null, on });
+    let error = null;
+    try { await db.setIgnore(kind, sku, row?.name || null, on); } catch (e) { error = e; }
     box.disabled = false;
     if (error) { box.checked = !on; alertBox(`儲存失敗：${error.message}`); return; }
     on ? ignored[kind].add(sku) : ignored[kind].delete(sku);
@@ -638,8 +723,7 @@ async function importFiles(zone, files, table) {
       set(dateTxt, summary, '上傳中…', 'cat');
       const cov = parsed.store === store() ? coverage[IMPORT_KIND[parsed.kind]] : await kindDates(parsed.store, IMPORT_KIND[parsed.kind]);
       const old = ds.filter(d => cov.has(d)).length;
-      const { error } = await client.rpc('sd_import', { kind: parsed.kind, store: parsed.store, dates: ds, rows: parsed.rows });
-      if (error) throw error;
+      await db.importRows(parsed.kind, parsed.store, ds, parsed.rows);
       const status = !old ? '已匯入' : ds.length === 1 ? '覆蓋舊資料' : `覆蓋 ${old} 天${ds.length - old ? `・新增 ${ds.length - old} 天` : ''}`;
       set(dateTxt, summary, status, old ? 'warn' : '');
       if (parsed.store === store()) for (const d of ds) coverage[IMPORT_KIND[parsed.kind]].add(d);
@@ -685,8 +769,8 @@ function storeInText(text) {
   return hit ? nameToStore[hit] : null;
 }
 async function kindDates(code, kind) {
-  const { data } = await client.rpc('sd_coverage', { store: code });
-  return new Set((data || []).filter(r => r.kind === kind).map(r => r.biz_date));
+  const data = await db.coverage(code).catch(() => []);
+  return new Set(data.filter(r => r.kind === kind).map(r => r.biz_date));
 }
 function renderGapCard() {
   const el = $('gap'); if (!el) return;

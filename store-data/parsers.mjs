@@ -24,11 +24,11 @@ const STORE = /^TW[A-Z]\d{3}$/;
 /* ---------- 判斷是哪一種報表 ---------- */
 // 銷售資料的表頭列可能在標題列（含中文店名）下方，所以往下找幾列。
 function salesHeader(rows) {
-  for (let h = 0; h < Math.min(rows.length, 8); h++) {
-    const r = (rows[h] || []).map(clean);
+  for (let h = 0; h < Math.min(rows.length, 15); h++) {
+    const r = (rows[h] || []).map(c => clean(c).toUpperCase());
     if (r[0] === 'CODE_TXT') return { kind: 'sales_channel', h };
     if (r[0] === 'TIME_PERIOD') return { kind: 'sales_period', h };
-    if (r[0] === 'DATE' && r.some(c => /Sales/.test(c)) && r.some(c => c === '星期')) return { kind: 'sales_daily', h };
+    if (r[0] === 'DATE' && r.some(c => /SALES/.test(c)) && r.some(c => c === '星期')) return { kind: 'sales_daily', h };
   }
   return null;
 }
@@ -136,7 +136,7 @@ function salesRows(rows, start) {
 }
 export function parseSalesDaily(rows, store) {
   const h = rows[0].map(clean), col = re => h.findIndex(c => re.test(c));
-  const ci = { weekday: col(/^星期$/), ly: col(/去年/), sales: col(/^●?Sales$/), sssg: col(/SSSG/), tc: col(/^●?TC$/), ta: col(/^●?TA$/) };
+  const ci = { weekday: col(/^星期$/), ly: col(/去年/), sales: col(/^●?Sales$/i), sssg: col(/SSSG/i), tc: col(/^●?TC$/i), ta: col(/^●?TA$/i) };
   if (ci.sales < 0 || ci.tc < 0) throw new Error('找不到 Sales 或 TC 欄位');
   const out = salesRows(rows, 1).map(([d, r]) => ({ biz_date: d, weekday: text(r[ci.weekday]), sales: num(r[ci.sales]), ly_sales: num(r[ci.ly]), sssg: num(r[ci.sssg]), tc: num(r[ci.tc]), ta: num(r[ci.ta]) }));
   return { kind: 'sales_daily', label: '銷售資料・每日營業額', store, dates: out.map(r => r.biz_date), rows: out, summary: `${out.length} 天` };
@@ -206,7 +206,14 @@ export function parseDelivery(rows, fileName = '') {
 }
 
 // storeInText：在一段文字裡找出店名，回傳店號（找不到回傳 null）。
+// 表格左邊整欄空白（例如從 B 欄開始）時，把空白欄去掉，讓表頭回到第一欄。
+function trimLeft(rows) {
+  let n = Infinity;
+  for (const r of rows) { const i = (r || []).findIndex(v => clean(v) !== ''); if (i >= 0) n = Math.min(n, i); }
+  return n > 0 && n !== Infinity ? rows.map(r => (r || []).slice(n)) : rows;
+}
 export function parseAny(rows, { fileName = '', defaultStore = '', storeByName = () => null, storeInText = () => null } = {}) {
+  rows = trimLeft(rows);
   const kind = detect(rows);
   if (kind === 'd365') return parseD365(rows);
   if (kind === 'pos') return parsePos(rows, storeByName);

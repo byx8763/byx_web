@@ -44,8 +44,9 @@ function colIndex(ref) { let n = 0; for (const ch of ref.replace(/\d+$/, '')) n 
 export async function readXlsx(buffer) {
   const bytes = new Uint8Array(buffer);
   const files = await unzip(bytes, name => /^xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/.test(name));
-  const utf8 = new TextDecoder();
-  const shared = files['xl/sharedStrings.xml'] ? [...utf8.decode(files['xl/sharedStrings.xml']).matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => textOf(m[1])) : [];
+  // 有些系統直接匯出的檔案（沒經過 Excel 另存）標籤帶命名空間前綴，例如 <x:row>、<x:c>：一律去掉前綴再解析。
+  const dec = new TextDecoder(), utf8 = { decode: b => dec.decode(b).replace(/<(\/?)[A-Za-z_][\w.-]*:(?=[A-Za-z_])/g, '<$1') };
+  const shared = files['xl/sharedStrings.xml'] ? [...utf8.decode(files['xl/sharedStrings.xml']).matchAll(/<si(?:\s[^>]*)?>([\s\S]*?)<\/si>/g)].map(m => textOf(m[1])) : [];
   // 第一個工作表：依 workbook.xml 的順序找出對應檔案。
   let sheetPath = Object.keys(files).filter(n => n.startsWith('xl/worksheets/')).sort()[0];
   try {

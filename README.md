@@ -19,6 +19,26 @@
 
 資料中心（`store-data/`）支援兩種登入：電子郵件密碼（Supabase，直接查詢，受 RLS 保護）與公司登入（Azure）。公司登入沿用管理平台的 Azure 登入：同一個分頁已在管理平台用公司登入時會自動進入；回呼網址使用管理平台首頁，不需要另外在 Entra 註冊。公司登入的資料讀寫經由 Azure 後端的 `store-data/{resource}` API，後端依帳號重做和資料庫相同的權限判斷（管理員或勾選「資料中心」、只看所屬店、匯入與忽略名單只限管理員）。
 
+## 資料中心：上傳到 OneDrive（只有管理員）
+
+資料中心左側「管理 → ☁️ 上傳到 OneDrive」可以把檔案上傳到指定的個人 OneDrive（outlook/hotmail）資料夾。只有管理員看得到這頁，Azure 後端的 `onedrive/{action}` API 也只接受管理員。
+
+- 第一次使用時按「連結 OneDrive」，在微軟登入頁輸入畫面上的代碼，用要存放檔案的帳號登入並按「接受」。後端把更新權杖用 `ONEDRIVE_TOKEN_KEY` 加密後存進 Supabase 的 `onedrive_link` 資料表，之後自動換新；授權失效時頁面會提示重新連結。
+- 檔案依類型和台北時間的月份自動放進子資料夾，例如 `/網站上傳/試算表/2026-12`。類型有試算表、PDF、文件、圖片、影片、音訊、壓縮檔、郵件、其他；資料夾不存在會自動建立。同名檔案自動改名，不會覆蓋。
+- 後端只負責建立一次性的上傳網址，檔案由瀏覽器分段（每段 10 MB）直接傳到 OneDrive，不經過 Azure Functions。單檔上限預設 250 MB，執行檔與腳本（.exe、.bat、.ps1 等）一律不收。
+
+Azure Function App 設定：
+
+| 名稱 | 說明 |
+| --- | --- |
+| `ONEDRIVE_CLIENT_ID` | 個人帳號用的應用程式註冊（Client ID）。帳戶類型選「僅限個人 Microsoft 帳戶」，開啟「允許公用用戶端流程」，委派權限 `Files.ReadWrite`、`User.Read`、`offline_access`，不需要用戶端密碼。 |
+| `ONEDRIVE_TOKEN_KEY` | 32 位元組隨機金鑰的 base64（Key Vault 參照），用來加密更新權杖。換掉金鑰後需要重新連結。 |
+| `ONEDRIVE_FOLDER` | 選填，預設 `網站上傳`。 |
+| `ONEDRIVE_MAX_MB` | 選填，預設 `250`。 |
+| `ONEDRIVE_ALLOWED_EXTENSIONS` | 選填，例如 `xlsx,pdf`；空白表示除了執行檔以外都可以。 |
+
+資料表：`supabase/migrations/20261215000000_onedrive_link.sql`。
+
 ## 到期日算法
 
 輸入當前年齡，之後每年 1 月 1 日自動加一。勞工體檢以目前年齡套用：未滿 40 歲 5 年、40 至 64 歲 3 年、65 歲以上 1 年；年齡跨越門檻時會重新計算。供膳體檢為 1 年。距到期日 30 天內或已逾期顯示提醒；同一員工同時有逾期及即將到期，以逾期計數。閏日往後加年時使用該年 2 月最後一天。

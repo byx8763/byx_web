@@ -5,6 +5,7 @@
 import { readSheet } from './sheets.mjs?v=20261212a';
 import { parseAny, dateRange } from './parsers.mjs?v=20261212a';
 import { dataTable } from './table.mjs?v=20261212a';
+import { createOneDrivePage } from './onedrive.mjs?v=20261215a';
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -106,21 +107,39 @@ async function azureLogin() {
   if (!identity) throw new Error('公司登入服務無法使用' + (azureError ? '：' + azureError : ''));
   await identity.loginRedirect({ scopes: [window.AZURE_SITE_CONFIG.apiScope], redirectStartPage: location.href });
 }
-async function api(path, method = 'GET', body) {
+async function azureToken() {
   const accounts = identity?.getAllAccounts() || [];
   if (accounts.length !== 1) throw new Error('登入已過期，請重新登入');
   const scopes = [window.AZURE_SITE_CONFIG.apiScope];
-  let token;
-  try { token = (await identity.acquireTokenSilent({ account: accounts[0], scopes })).accessToken; }
+  try { return (await identity.acquireTokenSilent({ account: accounts[0], scopes })).accessToken; }
   catch (error) {
     if (error instanceof msal.InteractionRequiredAuthError) { await identity.acquireTokenRedirect({ account: accounts[0], scopes, redirectStartPage: location.href }); return new Promise(() => {}); }
     throw error;
   }
+}
+async function api(path, method = 'GET', body) {
+  const token = await azureToken();
   const res = await fetch(window.AZURE_SITE_CONFIG.apiBase + '/store-data/' + path, { method, headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   let data; try { data = await res.json(); } catch { throw new Error(`資料服務發生錯誤（${res.status}）`); }
   if (path === 'me' && (res.status === 401 || res.status === 403)) return null; // 沒有帳號或尚未開通 → 顯示「沒有使用權限」
   if (res.status === 404) throw new Error('Azure 後端尚未更新資料中心功能，請聯絡管理員部署');
   if (!res.ok) throw new Error(data.error || '資料服務發生錯誤');
+  return data;
+}
+
+// 只有 Azure 後端能做的功能（OneDrive 上傳）：兩種登入都走 Azure 後端，Supabase 登入帶自己的權杖給後端驗證。
+async function backend(path, method = 'GET', body) {
+  let headers;
+  if (azure()) headers = { Authorization: 'Bearer ' + await azureToken() };
+  else {
+    const { data, error } = await client.auth.getSession();
+    if (error || !data.session) throw new Error('登入已過期，請重新登入');
+    headers = { Authorization: 'Bearer ' + data.session.access_token, apikey: localStorage.getItem('health_public_key') || '' };
+  }
+  const res = await fetch(window.AZURE_SITE_CONFIG.apiBase + path, { method, headers: { ...headers, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  let data; try { data = await res.json(); } catch { throw new Error(res.status === 404 ? 'Azure 後端尚未更新 OneDrive 上傳功能，請聯絡管理員部署' : `資料服務發生錯誤（${res.status}）`); }
+  if (res.status === 401) throw new Error('登入已失效，請登出後重新登入');
+  if (!res.ok) throw Object.assign(new Error(data.error || '資料服務發生錯誤'), { code: data.code || '' });
   return data;
 }
 
@@ -241,11 +260,13 @@ function setHash(p, obj, replace = false) {
   if (replace) history.replaceState(null, '', h); else if (location.hash !== h) location.hash = h; else route();
 }
 const patch = (obj, replace = true) => setHash(page(), { ...params(), ...obj }, replace);
-const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage };
+const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage };
+const ADMIN_PAGES = ['import', 'ignore', 'onedrive'];
 let routeToken = 0;
 async function route() {
   let p = page();
-  if (!PAGES[p] || ((p === 'import' || p === 'ignore') && !me.is_admin)) p = 'sales';
+  if (!PAGES[p] || (ADMIN_PAGES.includes(p) && !me.is_admin)) p = 'sales';
+  $('store').hidden = p === 'onedrive'; // OneDrive 上傳和門店無關
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === p));
   renderGapAlert();
   const token = ++routeToken;
@@ -782,6 +803,11 @@ function renderGapCard() {
     ${gaps.list.length ? `<div class="table-wrap"><table style="margin-top:8px"><thead><tr><th>日期</th>${KINDS.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>
       ${gaps.list.map(d => `<tr><td>${md(d)}（${wd(d)}）</td>${KINDS.map(([k]) => coverage[k].has(d) ? '<td><span class="tag">✓</span></td>' : '<td><span class="tag miss">缺</span></td>').join('')}</tr>`).join('')}
     </tbody></table></div>` : '<p class="empty">全部齊全 ✓</p>'}`;
+}
+
+/* ---------- 上傳到 OneDrive（管理員） ---------- */
+function oneDrivePage(q, alive) {
+  return createOneDrivePage({ call: (action, method, body) => backend('/onedrive/' + action, method, body), view: $('view'), head, isAlive: alive }).show();
 }
 
 start().catch(e => showGate('login', '發生錯誤：' + e.message));

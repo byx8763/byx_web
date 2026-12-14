@@ -72,6 +72,8 @@ details.cols .hint{font-size:13px;margin:0 0 8px}
 @media(max-width:560px){.panel{padding:16px}.card strong{font-size:22px}.form{grid-template-columns:1fr}.tools{width:100%}.tools input[type=date]{flex:1}}
 `;
 
+// 總營業額暫時不顯示（計算保留，改成 true 就會回來）。
+const SHOW_TOTAL = false;
 const POINTS = [['h60', '前1小時'], ['h30', '前30分'], ['early', '提早'], ['pre', '打烊前'], ['after', '打烊後'], ['delivery', '外送平台']];
 const NO_DELIVERY = new Set(['TWI203']);
 // 「各店抓取狀況」表格的欄位（可隱藏、可拖曳調整寬度，設定存在這台瀏覽器）。
@@ -94,7 +96,7 @@ export async function mount(ctx) {
     <div class="head"><h2>每日營業額</h2>
       <div class="tools"><label for="day">日期</label><button id="prev" class="secondary" type="button" aria-label="前一天">‹</button><input id="day" type="date"><button id="next" class="secondary" type="button" aria-label="後一天">›</button>
       <button id="refresh-now" type="button" title="馬上從 PMS 抓一次所有已勾選的門市">立即更新</button><button id="reload" class="secondary" type="button" title="重新讀取已存的資料">重新載入</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
-    <p class="note">每家店每天由系統自動抓：打烊前 1 小時、打烊前 30 分鐘各一次（「前1小時」「前30分」欄），打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；前一天打烊前、打烊後都顯示已清機的店，隔天會在打烊前那次之前 15 分鐘再多抓一次（「提早」欄）；外送平台（Foodpanda、Uber Eats）在打烊後 15 分鐘抓一次當天訂單，只算未取消的單量與金額，總營業額 = 營業額 + 外送營業額（新竹湖口餐廳沒有外送）；需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍沒成功顯示「失敗」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
+    <p class="note">每家店每天由系統自動抓：打烊前 1 小時、打烊前 30 分鐘各一次（「前1小時」「前30分」欄），打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；前一天打烊前、打烊後都顯示已清機的店，隔天會在打烊前那次之前 15 分鐘再多抓一次（「提早」欄）；外送平台（Foodpanda、Uber Eats）在打烊後 15 分鐘抓一次當天訂單，只算未取消的單量與金額${SHOW_TOTAL ? '，總營業額 = 營業額 + 外送營業額' : ''}（新竹湖口餐廳沒有外送）；需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍沒成功顯示「失敗」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
     <div id="status" class="status" role="status" aria-live="polite">載入中…</div>
     <div id="cards" class="cards"></div>
   </section>
@@ -117,7 +119,7 @@ export async function mount(ctx) {
       <button id="export-range" class="secondary" type="button" disabled>匯出每日 CSV</button><button id="export-range-hours" class="secondary" type="button" disabled>匯出每小時 CSV</button></div></div>
     <p class="note">最多 93 天，只計算已存進資料庫的日子。</p>
     <div id="range-status" class="status" role="status" aria-live="polite"></div>
-    <div class="wrap"><table><thead><tr><th>門市</th><th>天數</th><th>營業額</th><th>來客數</th><th>預算</th><th>達成率</th><th>日平均</th><th>客單價</th><th>FP 單量</th><th>FP 營業額</th><th>UE 單量</th><th>UE 營業額</th><th>外送單量合計</th><th>外送營業額合計</th><th>總營業額</th></tr></thead><tbody id="range"><tr><td colspan="15" class="empty">選擇期間後按「查詢」。</td></tr></tbody></table></div>
+    <div class="wrap"><table id="range-table"><thead><tr><th>門市</th><th>天數</th><th>營業額</th><th>來客數</th><th>預算</th><th>達成率</th><th>日平均</th><th>客單價</th><th>FP 單量</th><th>FP 營業額</th><th>UE 單量</th><th>UE 營業額</th><th>外送單量合計</th><th>外送營業額合計</th><th>總營業額</th></tr></thead><tbody id="range"><tr><td colspan="15" class="empty">選擇期間後按「查詢」。</td></tr></tbody></table></div>
   </section>
   <div id="admin"></div>`;
   const $ = id => root.getElementById(id);
@@ -171,7 +173,7 @@ export async function mount(ctx) {
   const saveCols = () => { try { localStorage.setItem(COL_KEY, JSON.stringify(cols)); } catch { /* 無法儲存時只影響這次 */ } };
   const ids = new Set(STORE_COLS.map(([id]) => id));
   function colCss() {
-    $('col-css').textContent = cols.hidden.filter(id => ids.has(id)).map(id => `#store-table [data-col="${id}"]{display:none}`).join('\n') + '\n' +
+    $('col-css').textContent = (SHOW_TOTAL ? '' : '#store-table [data-col="total"],#range-table th:nth-child(15),#range-table td:nth-child(15){display:none}\n') + cols.hidden.filter(id => ids.has(id)).map(id => `#store-table [data-col="${id}"]{display:none}`).join('\n') + '\n' +
       Object.entries(cols.widths).filter(([id, w]) => ids.has(id) && Number.isFinite(w)).map(([id, w]) => `#store-table [data-col="${id}"]{width:${w}px;min-width:${w}px;max-width:${w}px}`).join('\n');
     for (const th of root.querySelectorAll('#store-table th')) th.classList.toggle('sized', th.dataset.col in cols.widths);
   }
@@ -197,7 +199,7 @@ export async function mount(ctx) {
   }
   const titles = new Map(STORE_COLS);
   function colList() {
-    $('col-list').innerHTML = order().filter(id => titles.get(id)).map((id, i, all) => `<div class="col-item" draggable="${id !== 'store'}" data-id="${id}"><label><input type="checkbox" data-toggle="${id}"${cols.hidden.includes(id) ? '' : ' checked'}>${esc(titles.get(id))}</label>
+    $('col-list').innerHTML = order().filter(id => titles.get(id) && (SHOW_TOTAL || id !== 'total')).map((id, i, all) => `<div class="col-item" draggable="${id !== 'store'}" data-id="${id}"><label><input type="checkbox" data-toggle="${id}"${cols.hidden.includes(id) ? '' : ' checked'}>${esc(titles.get(id))}</label>
       ${id === 'store' ? '' : `<span class="move"><button type="button" class="link" data-move="${id}" data-dir="-1" aria-label="往前"${i <= 1 ? ' disabled' : ''}>▲</button><button type="button" class="link" data-move="${id}" data-dir="1" aria-label="往後"${i === all.length - 1 ? ' disabled' : ''}>▼</button></span>`}</div>`).join('');
   }
   function moveCol(id, target) {
@@ -260,7 +262,7 @@ export async function mount(ctx) {
       <div class="card"><span>營業額合計</span><strong>${money(sales)}</strong><small>預算 ${money(budget)} · 達成 ${pct(sales, budget)}</small></div>
       <div class="card"><span>來客數合計</span><strong>${num(tc)}</strong><small>客單價 ${tc ? money(sales / tc) : '—'}</small></div>
       <div class="card"><span>外送營業額合計</span><strong>${money(dsum)}</strong><small>${num(dorders)} 單 · FP ${money(fp)} · UE ${money(ue)}</small></div>
-      <div class="card"><span>總營業額</span><strong>${money(sales + dsum)}</strong><small>營業額 + 外送平台營業額</small></div>
+      ${SHOW_TOTAL ? `<div class="card"><span>總營業額</span><strong>${money(sales + dsum)}</strong><small>營業額 + 外送平台營業額</small></div>` : ''}
       <div class="card${noData ? ' warn' : ''}"><span>失敗次數</span><strong>${noData}</strong><small>重試都失敗的抓取</small></div>`;
     // 狀態篩選只影響這張表，上方卡片仍是全部門市。
     const fPoint = $('f-point').value, fState = $('f-status').value;
@@ -375,7 +377,7 @@ export async function mount(ctx) {
     const x = d.fp_orders == null ? null : Number(d.fp_sales) + Number(d.ue_sales);
     return [d.rest_id, names.get(d.rest_id) || '', d.day, d.sales_total ?? '', d.tc_total ?? '', d.budget_sales ?? '', d.budget_tc ?? '', d.sales_total == null ? '' : pct(d.sales_total, d.budget_sales), d.cleared ? '是' : '',
       d.fp_orders ?? '', d.fp_sales ?? '', d.ue_orders ?? '', d.ue_sales ?? '', d.fp_orders == null ? '' : d.fp_orders + d.ue_orders, x ?? '', Number(d.sales_total || 0) + (x || 0)];
-  })], `營業額-每日-${rangeData.from}_${rangeData.to}`); });
+  })].map(row => SHOW_TOTAL ? row : row.slice(0, -1)), `營業額-每日-${rangeData.from}_${rangeData.to}`); });
   $('export-range-hours').addEventListener('click', async () => {
     if (!rangeData) return;
     $('export-range-hours').disabled = true;

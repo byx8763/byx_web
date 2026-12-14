@@ -95,8 +95,8 @@ export async function mount(ctx) {
   <section class="panel">
     <div class="head"><h2>每日營業額</h2>
       <div class="tools"><label for="day">日期</label><button id="prev" class="secondary" type="button" aria-label="前一天">‹</button><input id="day" type="date"><button id="next" class="secondary" type="button" aria-label="後一天">›</button>
-      <button id="refresh-now" type="button" title="馬上從 PMS 抓一次所有已勾選的門市">立即更新</button><button id="reload" class="secondary" type="button" title="重新讀取已存的資料">重新載入</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
-    <p class="note">每家店每天由系統自動抓：打烊前 1 小時、打烊前 30 分鐘各一次（「前1小時」「前30分」欄），打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；前一天打烊前、打烊後都顯示已清機的店，隔天會在打烊前那次之前 15 分鐘再多抓一次（「提早」欄）；外送平台（Foodpanda、Uber Eats）在打烊後 15 分鐘抓一次當天訂單，只算未取消的單量與金額${SHOW_TOTAL ? '，總營業額 = 營業額 + 外送營業額' : ''}（新竹湖口餐廳沒有外送）；需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍沒成功顯示「失敗」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
+      <button id="refresh-now" type="button" hidden title="馬上從 PMS 抓一次所有已勾選的門市">立即更新</button><button id="reload" class="secondary" type="button" title="重新讀取已存的資料">重新載入</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
+    <p class="note">每家店每天由系統自動抓：打烊前 1 小時、打烊前 30 分鐘各一次（「前1小時」「前30分」欄），打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；前一天打烊前、打烊後都顯示已清機的店，隔天會在打烊前那次之前 15 分鐘再多抓一次（「提早」欄）；外送平台（Foodpanda、Uber Eats）在打烊後 15 分鐘抓一次當天訂單，只算未取消的單量與金額${SHOW_TOTAL ? '，總營業額 = 營業額 + 外送營業額' : ''}（新竹湖口餐廳沒有外送）；管理員需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍沒成功顯示「失敗」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
     <div id="status" class="status" role="status" aria-live="polite">載入中…</div>
     <div id="cards" class="cards"></div>
   </section>
@@ -304,6 +304,7 @@ export async function mount(ctx) {
     try {
       view = await request('/revenue/overview' + (day ? '?date=' + day : ''));
       admin = !!view.admin; today = view.today;
+      $('refresh-now').hidden = !admin; // 立即更新只給管理員
       if (!day) { $('day').value = view.date; $('to').value = view.date; $('from').value = addDays(view.date, -6); }
       $('day').max = today;
       render();

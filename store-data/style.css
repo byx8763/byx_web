@@ -137,3 +137,37 @@ tr.ignored td{color:#9a8f8d}tr.ignored strong{text-decoration:line-through;font-
 .od-steps{line-height:1.7;padding-left:20px}
 .od-steps li{margin-bottom:10px}
 .od-code{font:700 1.8rem/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;margin:6px 0;user-select:all}
+/* 郵件（.msg）預覽與分類 */
+.mini{font-size:.75rem;padding:3px 8px;margin-left:6px;background:#f6e9e8;color:#8e2025;font-weight:600}
+.mini:hover{background:#efd8d6}.mini:disabled{opacity:.4}
+.why{display:block;font-size:.78rem;color:#6f6563;margin-top:3px}
+dialog.mail{border:0;border-radius:14px;padding:0;width:min(900px,calc(100% - 24px));max-height:calc(100dvh - 24px);box-shadow:0 20px 90px #1b000055}
+dialog.mail::backdrop{background:#2b121299}
+.mail-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 18px;border-bottom:1px solid #eadfdd;background:#fbf7f6;position:sticky;top:0;z-index:1}
+.mail-tools{display:flex;gap:6px}.mail-tools button{padding:6px 10px;font-size:.8rem}
+.mail-subj{font-size:1.35rem;margin:18px 22px 10px;word-break:break-word}
+.mail-head{display:flex;gap:12px;padding:0 22px 14px;align-items:flex-start}
+.mail-av{width:42px;height:42px;border-radius:50%;background:#2f6f8f;color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.mail-who{flex:1;line-height:1.6;font-size:.92rem;min-width:0;word-break:break-word}.mail-date{font-size:.85rem;white-space:nowrap}
+.mail-att{display:flex;flex-wrap:wrap;gap:8px;padding:0 22px 14px;border-bottom:1px solid #eadfdd}
+.att{display:flex;align-items:center;gap:8px;border:1px solid #e6dcda;border-radius:8px;padding:6px 10px;font-size:.85rem;min-width:200px;max-width:100%}
+.att b{word-break:break-all}.att small{display:block;color:#6f6563}.att-links{margin-left:auto;font-size:.8rem;white-space:nowrap}
+.ico{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;color:#fff;font-size:.7rem;font-weight:700;flex:none}
+.ico.x{background:#1d6f42}.ico.w{background:#2b579a}.ico.pp{background:#c43e1c}.ico.p{background:#c7362f}.ico.i{background:#e7e0de}.ico.m{background:#2f6f8f}.ico.z{background:#7a6a3a}.ico.o{background:#8a7f7d}
+.mail-blocked{margin:10px 22px 0;font-size:.82rem;color:#6f6563;background:#fbf7f6;border-radius:8px;padding:6px 10px}
+iframe.mail-body{display:block;width:calc(100% - 44px);margin:14px 22px 22px;border:0;min-height:120px}
+.movebox{border-bottom:1px solid #eadfdd;background:#fbf7f6;padding:12px 22px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.movebox input{font:inherit;padding:8px 10px;border:1px solid #e0d4d2;border-radius:8px;min-width:240px;flex:1}
+.hint2{font-size:.8rem;color:#6f6563;width:100%}.hint2.error{color:#a73b36}
+.rules td{vertical-align:middle}.rules tr.ignored td{opacity:.55}
+.cond{display:inline-block;background:#f3eeed;border-radius:6px;padding:2px 8px;margin:2px 4px 2px 0;font-size:.82rem}.cond b{color:#8e2025}
+.arrow{color:#a32128;font-weight:700}
+.switch{position:relative;display:inline-block;width:36px;height:20px}.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;border-radius:10px;background:#d9cfcd;cursor:pointer;transition:.15s}.switch span:after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.15s}
+.switch input:checked+span{background:#6a9a8a}.switch input:checked+span:after{left:19px}.switch input:focus-visible+span{outline:2px solid #a32128;outline-offset:2px}
+.form{display:grid;grid-template-columns:110px 1fr;gap:10px 12px;align-items:center;margin-top:12px}
+.form input,.form select,.row3 input,.row3 select{font:inherit;padding:8px 10px;border:1px solid #e0d4d2;border-radius:8px;width:100%;box-sizing:border-box;background:#fff}
+.row3{display:grid;grid-template-columns:150px 120px 1fr 40px;gap:8px;margin-bottom:8px}.row3 button{padding:6px}
+.danger-text{color:#a73b36}
+@media(max-width:600px){.mail-head{flex-wrap:wrap}.mail-date{order:-1;width:100%}.row3{grid-template-columns:1fr 1fr}.row3 input{grid-column:1/-1}.form{grid-template-columns:1fr}}
+.nowrap{white-space:nowrap}

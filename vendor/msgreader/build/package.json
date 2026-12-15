@@ -1,0 +1,19 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@kenjiuno/msgreader": "1.29.0",
+    "@kenjiuno/decompressrtf": "0.1.4",
+    "rtf-stream-parser": "4.0.0",
+    "esbuild": "0.28.2",
+    "buffer": "6.0.3",
+    "stream-browserify": "3.0.0",
+    "events": "3.3.0",
+    "string_decoder": "1.4.0",
+    "util": "0.12.5",
+    "process": "0.11.10"
+  }
+}

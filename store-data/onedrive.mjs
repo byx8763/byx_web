@@ -1,6 +1,9 @@
 /* 資料中心：上傳到 OneDrive（只有管理員）。
    後端（Azure onedrive/{action}）確認是管理員後，替每個檔案建立一次性的上傳網址；
    瀏覽器直接把檔案分段傳到 OneDrive，不經過 Azure。檔案依「類型／月份」自動分到子資料夾。 */
+import { classify, UNSORTED, draftFromMsg, fillFolder } from './msg-rules.mjs?v=20261215b';
+import { parseMsgBytes, openMsgPreview } from './msg-view.mjs?v=20261215b';
+
 const CHUNK = 320 * 1024 * 32; // 10 MiB，OneDrive 規定分段大小要是 320 KiB 的倍數
 const TYPES_FALLBACK = [['試算表', ['xlsx', 'xls', 'xlsm', 'xlsb', 'csv', 'ods', 'numbers']], ['PDF', ['pdf']], ['文件', ['doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'pages', 'ppt', 'pptx', 'odp', 'key']], ['圖片', ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp', 'tif', 'tiff', 'svg']], ['影片', ['mp4', 'mov', 'avi', 'mkv', 'wmv', 'm4v', 'webm']], ['音訊', ['mp3', 'm4a', 'wav', 'aac', 'flac', 'ogg']], ['壓縮檔', ['zip', 'rar', '7z', 'tar', 'gz']], ['郵件', ['msg', 'eml']]];
 
@@ -58,13 +61,15 @@ export async function uploadFile(url, file, onProgress, { put = putChunk, wait =
   return item;
 }
 
-export function createOneDrivePage({ call, view, head, isAlive }) {
-  let info = null, queue = [], running = false, recent = [];
+const isMsg = name => /\.msg$/i.test(name);
+export function createOneDrivePage({ call, callRaw, view, head, isAlive, goRules }) {
+  let info = null, queue = [], running = false, recent = [], rules = [];
 
   async function load() {
     head('管理', '上傳到 OneDrive', '檔案直接存到指定的 OneDrive 資料夾，只有管理員看得到這頁');
     view.innerHTML = '<p class="empty">讀取中…</p>';
     info = await call('status');
+    if (info.linked) { try { rules = (await call('rules')).rules || []; } catch { rules = []; } }
     if (!isAlive()) return;
     render();
     if (info.linked) loadRecent();
@@ -76,10 +81,10 @@ export function createOneDrivePage({ call, view, head, isAlive }) {
         <div class="row-buttons"><button type="button" id="odLink">連結 OneDrive</button></div></div></div>`;
   function render() {
     view.innerHTML = statusCard() + (info.linked ? `
-      <div class="card" style="margin-top:16px"><h2>上傳檔案</h2><p class="muted">可一次選多個檔案。依檔案類型和上傳月份自動放進子資料夾（例如 <code>試算表/${taipeiMonth()}</code>），同名檔案自動改名，不會覆蓋。</p>
+      <div class="card" style="margin-top:16px"><h2>上傳檔案</h2><div class="sec-head"><p class="muted">可一次選多個檔案。依檔案類型和上傳月份自動放進子資料夾（例如 <code>試算表/${taipeiMonth()}</code>）；Outlook 郵件（.msg）照「郵件分類規則」分類（目前 ${rules.filter(r => r.enabled !== false).length} 條），可以先預覽。同名檔案自動改名，不會覆蓋。</p><button type="button" class="secondary" id="odRules">📧 郵件分類規則</button></div>
         <label class="drop" id="odDrop" style="margin-top:14px"><input type="file" multiple id="odInput"><strong>拖曳檔案到這裡</strong> 或 點選選擇檔案<br><small>單檔最大 ${Math.round(info.maxBytes / 1048576)} MB・不收執行檔（.exe、.bat 等）${info.allowed?.length ? '・只收 ' + esc(info.allowed.map(e => '.' + e).join('、')) : ''}</small></label>
-        <div class="table-wrap"><table style="margin-top:14px" id="odQueue" hidden><thead><tr><th>檔案</th><th>大小</th><th>自動分類到</th><th>狀態</th></tr></thead><tbody></tbody></table></div></div>
-      <div class="card" style="margin-top:16px"><div class="sec-head"><div><h2>最近上傳</h2><p class="muted">OneDrive <code>${esc(info.folder)}</code> 這個月和上個月最新的 50 個檔案，點檔名在 OneDrive 開啟。</p></div><button type="button" class="secondary" id="odRefresh">重新整理</button></div>
+        <div class="table-wrap"><table style="margin-top:14px" id="odQueue" hidden><thead><tr><th>檔案</th><th>大小</th><th>分類到</th><th>狀態</th></tr></thead><tbody></tbody></table></div></div>
+      <div class="card" style="margin-top:16px"><div class="sec-head"><div><h2>最近上傳</h2><p class="muted">從資料中心上傳的最新 50 個檔案，點檔名在 OneDrive 開啟；郵件可以預覽、移到其他資料夾。</p></div><button type="button" class="secondary" id="odRefresh">重新整理</button></div>
         <div class="table-wrap" id="odRecent"><p class="empty">讀取中…</p></div></div>` : '');
     bind();
   }
@@ -88,6 +93,9 @@ export function createOneDrivePage({ call, view, head, isAlive }) {
     view.querySelector('#odRelink')?.addEventListener('click', link);
     view.querySelector('#odUnlink')?.addEventListener('click', unlink);
     view.querySelector('#odRefresh')?.addEventListener('click', loadRecent);
+    view.querySelector('#odRules')?.addEventListener('click', () => goRules());
+    view.querySelector('#odQueue')?.addEventListener('click', e => { const b = e.target.closest('[data-preview]'); if (b) previewJob(queue[+b.dataset.preview]); });
+    view.querySelector('#odRecent')?.addEventListener('click', e => { const b = e.target.closest('[data-rpreview]'); if (b) previewRecent(recent[+b.dataset.rpreview]); });
     const zone = view.querySelector('#odDrop'), input = view.querySelector('#odInput');
     if (!zone) return;
     input.addEventListener('change', () => { add([...input.files]); input.value = ''; });
@@ -98,12 +106,21 @@ export function createOneDrivePage({ call, view, head, isAlive }) {
   }
 
   /* ---------- 上傳佇列：一次傳一個 ---------- */
-  function add(files) {
+  async function add(files) {
+    const jobs = [];
     for (const file of files) {
       const problem = precheck(file, info);
-      queue.push({ file, folder: problem ? '' : `${typeOf(file.name, info.types)}/${taipeiMonth()}`, state: problem ? 'error' : 'wait', message: problem, done: 0 });
+      const job = { file, folder: problem ? '' : `${typeOf(file.name, info.types)}/${taipeiMonth()}`, state: problem ? 'error' : isMsg(file.name) ? 'parse' : 'wait', message: problem, done: 0 };
+      queue.push(job); jobs.push(job);
     }
-    drawQueue(); pump();
+    drawQueue();
+    // .msg 先在瀏覽器解析，再依規則決定資料夾；解析失敗的放「郵件/未分類」。
+    for (const job of jobs.filter(j => j.state === 'parse')) {
+      try { const msg = await parseMsgBytes(await job.file.arrayBuffer()); const c = classify(rules, msg); Object.assign(job, { folder: c.folder, rule: c.rule, why: c.rule ? `符合規則「${c.rule}」：${c.why}` : '沒有符合的規則' }); }
+      catch { Object.assign(job, { folder: UNSORTED, why: '無法解析這封郵件，放到未分類' }); }
+      job.state = 'wait'; drawRow(job);
+    }
+    pump();
   }
   function rowHtml(job, i) {
     const pct = job.file.size ? Math.floor(job.done / job.file.size * 100) : 0;
@@ -111,7 +128,10 @@ export function createOneDrivePage({ call, view, head, isAlive }) {
       : job.state === 'error' ? `<span class="tag miss">${esc(job.message)}</span>`
       : job.state === 'up' ? `<span class="od-bar"><i style="width:${pct}%"></i></span> 上傳中 ${pct}%`
       : '<span class="muted">等待中</span>';
-    return `<tr data-i="${i}"><td>${esc(job.file.name)}</td><td>${size(job.file.size)}</td><td>${job.folder ? `<span class="tag cat">📁 ${esc(job.folder.replace('/', ' / '))}</span>` : '<span class="muted">—</span>'}</td><td>${state}</td></tr>`;
+    const unsorted = job.folder === UNSORTED;
+    const where = job.folder ? `<span class="tag ${unsorted ? 'warn' : 'cat'}">📁 ${esc(job.folder.split('/').join(' / '))}</span>${job.why ? `<span class="why">${esc(job.why)}${unsorted && job.state === 'done' ? ' · <a href="#" data-preview="' + i + '">預覽並移到資料夾</a>' : ''}</span>` : ''}` : '<span class="muted">—</span>';
+    const preview = isMsg(job.file.name) && job.state !== 'error' ? ` <button type="button" class="mini" data-preview="${i}">👁 預覽</button>` : '';
+    return `<tr data-i="${i}"><td>${esc(job.name || job.file.name)}${preview}${job.message && job.state === 'done' ? `<span class="why">${esc(job.message)}</span>` : ''}</td><td>${size(job.file.size)}</td><td>${where}</td><td>${job.state === 'parse' ? '<span class="muted">分類中…</span>' : state}</td></tr>`;
   }
   function drawQueue() {
     const table = view.querySelector('#odQueue'); if (!table) return;
@@ -130,12 +150,14 @@ export function createOneDrivePage({ call, view, head, isAlive }) {
       for (let job; (job = queue.find(j => j.state === 'wait'));) {
         job.state = 'up'; drawRow(job);
         try {
-          const session = await call('session', 'POST', { name: job.file.name, size: job.file.size });
+          const session = await call('session', 'POST', { name: job.file.name, size: job.file.size, ...(isMsg(job.file.name) ? { folder: job.folder } : {}) });
           job.folder = session.folder || job.folder;
           let last = 0;
           const item = await uploadFile(session.uploadUrl, job.file, done => { job.done = done; if (Date.now() - last > 200) { last = Date.now(); drawRow(job); } });
-          job.state = 'done'; job.url = item?.webUrl || ''; uploaded++;
-          if (item?.name && item.name !== job.file.name) job.message = '已改名為 ' + item.name;
+          job.state = 'done'; job.url = item?.webUrl || ''; job.id = item?.id || ''; uploaded++;
+          if (item?.name && item.name !== job.file.name) { job.message = '同名檔案已存在，改名為 ' + item.name; job.name = item.name; }
+          // 登記到「最近上傳」（預覽、移動都靠這筆紀錄）；失敗不影響檔案本身。
+          if (job.id) { try { await call('uploaded', 'POST', { id: job.id, rule: job.rule || null }); } catch {} }
         } catch (e) {
           job.state = 'error'; job.message = e.message || '上傳失敗';
           if (e.code === 'NOT_LINKED') { info.linked = false; queue.filter(j => j.state === 'wait').forEach(j => { j.state = 'error'; j.message = '需要重新連結 OneDrive'; }); }
@@ -152,7 +174,30 @@ export function createOneDrivePage({ call, view, head, isAlive }) {
     box.innerHTML = '<p class="empty">讀取中…</p>';
     try { recent = (await call('files')).files || []; }
     catch (e) { box.innerHTML = `<p class="empty status error">讀取失敗：${esc(e.message)}</p>`; return; }
-    box.innerHTML = recent.length ? `<table style="margin-top:10px"><thead><tr><th>時間</th><th>檔案</th><th>資料夾</th><th>大小</th></tr></thead><tbody>${recent.map(f => `<tr><td>${when(f.modified)}</td><td>${safeUrl(f.url) ? `<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">${esc(f.name)}</a>` : esc(f.name)}</td><td>${esc(f.folder || '（最上層）')}</td><td>${size(f.size)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">還沒有上傳過檔案。</p>';
+    box.innerHTML = recent.length ? `<table style="margin-top:10px"><thead><tr><th>時間</th><th>檔案</th><th>資料夾</th><th>大小</th><th>上傳者</th></tr></thead><tbody>${recent.map((f, i) => `<tr><td>${when(f.modified)}</td><td>${safeUrl(f.url) ? `<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">${esc(f.name)}</a>` : esc(f.name)}${isMsg(f.name) ? ` <button type="button" class="mini" data-rpreview="${i}">👁 預覽</button>` : ''}</td><td>${f.folder === UNSORTED ? `<span class="tag warn">${esc(f.folder)}</span>` : esc(f.folder || '（最上層）')}${f.rule ? `<span class="why">規則「${esc(f.rule)}」</span>` : ''}</td><td>${size(f.size)}</td><td>${esc(f.by || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">還沒有從資料中心上傳過檔案。</p>';
+  }
+
+  /* ---------- 郵件預覽與移動 ---------- */
+  // 移動時可選的資料夾：規則用到的、最近上傳裡出現過的、未分類。
+  function mailFolders(msg) {
+    const set = new Set([UNSORTED]);
+    for (const r of rules) set.add(fillFolder(r.folder, msg || {}));
+    for (const f of recent) if ((f.folder || '').startsWith('郵件/')) set.add(f.folder);
+    for (const j of queue) if ((j.folder || '').startsWith('郵件/')) set.add(j.folder);
+    return [...set].sort();
+  }
+  const ruleDraft = (msg, folder) => { sessionStorage.setItem('od_rule_draft', JSON.stringify(draftFromMsg(msg, folder))); goRules(true); };
+  function previewJob(job) {
+    if (!job) return;
+    const canMove = job.state === 'done' && job.id;
+    openMsgPreview({ name: job.name || job.file.name, location: job.state === 'done' ? job.folder : '', load: () => job.file.arrayBuffer(), folders: mailFolders(), suggest: job.folder === UNSORTED ? '' : job.folder,
+      move: canMove ? async folder => { const m = await call('move', 'POST', { id: job.id, folder }); Object.assign(job, { folder: m.folder, name: m.name, url: m.url, rule: null, why: '手動移動' }); drawRow(job); loadRecent(); return m; } : null,
+      createRule: canMove ? ruleDraft : null });
+  }
+  function previewRecent(f) {
+    if (!f) return;
+    openMsgPreview({ name: f.name, location: f.folder, load: () => callRaw('content?id=' + encodeURIComponent(f.id)), folders: mailFolders(), suggest: f.folder === UNSORTED ? '' : f.folder,
+      move: async folder => { const m = await call('move', 'POST', { id: f.id, folder }); Object.assign(f, m); loadRecent(); return m; }, createRule: ruleDraft });
   }
 
   /* ---------- 連結／取消連結 ---------- */

@@ -5,8 +5,9 @@
 import { readSheet } from './sheets.mjs?v=20261212a';
 import { parseAny, dateRange } from './parsers.mjs?v=20261212a';
 import { dataTable } from './table.mjs?v=20261212a';
-import { createOneDrivePage } from './onedrive.mjs?v=20261215b';
-import { createRulesPage } from './msg-rules-page.mjs?v=20261215b';
+import { createOneDrivePage } from './onedrive.mjs?v=20261216a';
+import { createRulesPage } from './msg-rules-page.mjs?v=20261216a';
+import { createFilesPage } from './files.mjs?v=20261216a';
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -274,13 +275,13 @@ function setHash(p, obj, replace = false) {
   if (replace) history.replaceState(null, '', h); else if (location.hash !== h) location.hash = h; else route();
 }
 const patch = (obj, replace = true) => setHash(page(), { ...params(), ...obj }, replace);
-const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage, msgrules: msgRulesPage };
-const ADMIN_PAGES = ['import', 'ignore', 'onedrive', 'msgrules'];
+const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage, files: filesPage, msgrules: msgRulesPage };
+const ADMIN_PAGES = ['import', 'ignore', 'onedrive', 'files', 'msgrules'];
 let routeToken = 0;
 async function route() {
   let p = page();
   if (!PAGES[p] || (ADMIN_PAGES.includes(p) && !me.is_admin)) p = 'sales';
-  $('store').hidden = p === 'onedrive' || p === 'msgrules'; // OneDrive 上傳和門店無關
+  $('store').hidden = ['onedrive', 'files', 'msgrules'].includes(p); // OneDrive 和門店無關
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === p));
   renderGapAlert();
   const token = ++routeToken;
@@ -823,6 +824,9 @@ function renderGapCard() {
 const oneDriveCall = (action, method, body) => backend('/onedrive/' + action, method, body);
 function oneDrivePage(q, alive) {
   return createOneDrivePage({ call: oneDriveCall, callRaw: path => backendRaw('/onedrive/' + path), view: $('view'), head, isAlive: alive, goRules: () => setHash('msgrules', {}) }).show();
+}
+function filesPage(q, alive) {
+  return createFilesPage({ call: oneDriveCall, callRaw: path => backendRaw('/onedrive/' + path), view: $('view'), head, isAlive: alive, path: q.path || '', go: path => setHash('files', { path }), goRules: () => setHash('msgrules', {}) }).show();
 }
 function msgRulesPage(q, alive) {
   return createRulesPage({ call: oneDriveCall, view: $('view'), head, isAlive: alive, back: () => setHash('onedrive', {}) }).show();

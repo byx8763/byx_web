@@ -1,16 +1,24 @@
-/* 郵件分類規則（管理員）：新增、編輯、排序、停用；每次修改直接存到 Azure 後端。
-   試跑：選幾封 .msg，看會被哪條規則分到哪裡（只在瀏覽器裡比對，不會上傳）。 */
-import { FIELDS, PLACEHOLDERS, UNSORTED, classify, describe, ruleMatch, fillFolder } from './msg-rules.mjs?v=20261215b';
-import { parseMsgBytes } from './msg-view.mjs?v=20261215b';
+/* 分類規則（管理員）：新增、編輯、排序、停用；每次修改直接存到 Azure 後端。所有上傳的檔案都會套用。
+   試跑：選幾個檔案，看會被哪條規則分到哪裡（只在瀏覽器裡比對，不會上傳）。 */
+import { FIELDS, FILE_FIELDS, PLACEHOLDERS, UNSORTED, classify, describe, ruleMatch, fillFolder, isMailRule } from './msg-rules.mjs?v=20261216a';
+import { fileContext, size } from './onedrive.mjs?v=20261216a';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const blankRule = () => ({ name: '', enabled: true, match: 'all', conds: [{ field: 'subject', op: 'contains', value: '' }], folder: '郵件/' });
+const blankRule = () => ({ name: '', enabled: true, match: 'all', conds: [{ field: 'name', op: 'contains', value: '' }], folder: '' });
+const PLACE = { name: '例如 月報, INV', type: '例如 PDF, 圖片, 試算表', ext: '例如 pdf, xlsx', size: '例如 10', attachmentType: '例如 xlsx, pdf', domain: '例如 example.com' };
+const badFolder = folder => {
+  const parts = folder.split('/').map(s => s.trim()).filter(Boolean);
+  if (!parts.length) return '請填要放到哪個資料夾，例如 會計/發票/{年-月}';
+  if (parts.length > 8) return '資料夾最多 8 層';
+  if (parts.some(p => p === '.' || p === '..' || /["*:<>?\\|]/.test(p.replace(/\{[^}]+\}/g, '')))) return '資料夾名稱不能有 " * : < > ? \\ | 這些符號';
+  return '';
+};
 
 export function createRulesPage({ call, view, head, isAlive, back }) {
   let rules = [], editing = null, editIndex = -1, samples = [];
 
   async function load() {
-    head('管理', '郵件分類規則', '上傳 Outlook 郵件（.msg）時，依這裡的條件自動放到對應的 OneDrive 資料夾');
+    head('管理', '分類規則', '所有上傳的檔案都可以依條件自動放到對應的 OneDrive 資料夾');
     view.innerHTML = '<p class="empty">讀取中…</p>';
     rules = (await call('rules')).rules || [];
     if (!isAlive()) return;
@@ -27,23 +35,24 @@ export function createRulesPage({ call, view, head, isAlive, back }) {
 
   const chips = r => r.conds.map((c, i) => {
     const f = FIELDS[c.field], joiner = i ? (r.match === 'any' ? '或 ' : '且 ') : '';
-    return `<span class="cond">${joiner}${esc(f?.label || c.field)}${c.field === 'attachments' ? '：' + esc(f.ops[c.op]) : esc(f?.ops[c.op] || '') + ' <b>' + esc(c.value) + '</b>'}</span>`;
+    const label = c.field === 'size' ? '大小' : f?.label || c.field;
+    return `<span class="cond${FILE_FIELDS.includes(c.field) ? ' t' : ''}">${joiner}${esc(label)}${c.field === 'attachments' ? '：' + esc(f.ops[c.op]) : esc(f?.ops[c.op] || '') + ' <b>' + esc(c.value) + (c.field === 'size' ? ' MB' : '') + '</b>'}</span>`;
   }).join('');
   function render() {
-    view.innerHTML = `<div class="card"><div class="sec-head"><div><h2>郵件（.msg）分類規則</h2><p class="muted">上傳 .msg 時由上往下比對，<b>符合第一條就套用</b>；都不符合的放到 <code>${UNSORTED}</code>，之後可以在預覽裡手動移動。用 ↑ ↓ 調整順序。</p></div>
+    view.innerHTML = `<div class="card"><div class="sec-head"><div><h2>上傳分類規則</h2><p class="muted"><b>所有上傳的檔案</b>都由上往下比對，<b>符合第一條就套用</b>；都不符合就照「類型／月份」放（例如 <code>試算表/2026-12</code>），郵件放 <code>${UNSORTED}</code>。用 ↑ ↓ 調整順序。</p></div>
       <div class="row-buttons"><button type="button" class="secondary" id="rBack">↩ 回上傳頁</button><button type="button" id="rAdd">＋ 新增規則</button></div></div>
       <p id="rStatus" class="status" role="status"></p>
       <div class="table-wrap"><table class="rules" style="margin-top:8px"><thead><tr><th style="width:64px">順序</th><th>規則名稱</th><th>條件</th><th></th><th>放到資料夾</th><th>啟用</th><th></th></tr></thead><tbody>
       ${rules.map((r, i) => `<tr class="${r.enabled === false ? 'ignored' : ''}"><td class="nowrap"><button type="button" class="mini" data-up="${i}" ${i ? '' : 'disabled'} aria-label="往上">↑</button><button type="button" class="mini" data-down="${i}" ${i < rules.length - 1 ? '' : 'disabled'} aria-label="往下">↓</button></td>
-        <td><b>${esc(r.name)}</b></td><td>${chips(r)}</td><td class="arrow">→</td><td><code>${esc(r.folder)}</code></td>
+        <td><b>${esc(r.name)}</b>${isMailRule(r) ? '<span class="tag rmail">郵件</span>' : '<span class="tag rall">所有檔案</span>'}</td><td>${chips(r)}</td><td class="arrow">→</td><td><code>${esc(r.folder)}</code></td>
         <td><label class="switch"><input type="checkbox" data-toggle="${i}" ${r.enabled === false ? '' : 'checked'}><span></span></label></td>
         <td class="nowrap"><a href="#" data-edit="${i}">編輯</a> · <a href="#" data-del="${i}" class="danger-text">刪除</a></td></tr>`).join('')}
-      <tr><td></td><td class="muted">（都不符合）</td><td class="muted">—</td><td class="arrow">→</td><td><code>${UNSORTED}</code></td><td></td><td></td></tr>
+      <tr><td></td><td class="muted">（都不符合）</td><td class="muted">—</td><td class="arrow">→</td><td><code>{類型}/{年-月}</code><span class="why">郵件放 ${UNSORTED}</span></td><td></td><td></td></tr>
       </tbody></table></div>
-      <p class="muted" style="margin-top:12px">一格可以填多個值，用逗號分開（符合其中一個就算）。資料夾一定要在「郵件」底下，可以用 ${PLACEHOLDERS.map(p => `<code>${p}</code>`).join('、')} 自動帶入（年月依郵件寄出時間）。</p></div>
+      <p class="muted" style="margin-top:12px"><span class="cond t">藍色</span>是每種檔案都能用的條件（檔名、類型、副檔名、大小）；<span class="cond">灰色</span>是只對 Outlook 郵件（.msg）有效的條件（寄件者、收件者、主旨、內文、附件）。一格可以填多個值，用逗號分開（符合其中一個就算）。資料夾可以放在上傳資料夾底下任何地方，可以用 ${PLACEHOLDERS.map(p => `<code>${p}</code>`).join('、')} 自動帶入（郵件的年月依寄出時間，其他檔案依上傳時間）。</p></div>
       ${editing ? editorHtml() : ''}
-      <div class="card" style="margin-top:16px"><div class="sec-head"><div><h2>🔍 試跑</h2><p class="muted">選幾封 .msg，看看會被分到哪裡。只在你的瀏覽器裡比對，不會上傳。${editing ? '編輯中的規則會一起比對。' : ''}</p></div>
-        <label class="button secondary">選擇 .msg 檔<input type="file" accept=".msg" multiple id="rSample" hidden></label></div><div id="rSampleOut"></div></div>`;
+      <div class="card" style="margin-top:16px"><div class="sec-head"><div><h2>🔍 試跑</h2><p class="muted">選幾個檔案（任何類型，郵件請選 .msg），看看會被分到哪裡。只在你的瀏覽器裡比對，不會上傳。${editing ? '編輯中的規則會一起比對。' : ''}</p></div>
+        <label class="button secondary">選擇檔案<input type="file" multiple id="rSample" hidden></label></div><div id="rSampleOut"></div></div>`;
     bind(); drawSamples();
   }
   function editorHtml() {
@@ -53,15 +62,17 @@ export function createRulesPage({ call, view, head, isAlive, back }) {
       <label for="eMatch">符合</label><select id="eMatch"><option value="all" ${r.match === 'all' ? 'selected' : ''}>全部條件（且）</option><option value="any" ${r.match === 'any' ? 'selected' : ''}>任一條件（或）</option></select></div>
       <p class="muted" style="margin:14px 0 8px">條件</p><div id="eConds">${r.conds.map(condRow).join('')}</div>
       <button type="button" class="secondary" id="eAddCond" ${r.conds.length >= 10 ? 'disabled' : ''}>＋ 加條件</button>
-      <div class="form"><label for="eFolder">放到資料夾</label><input id="eFolder" maxlength="300" value="${esc(r.folder)}" placeholder="郵件/外送對帳/{年-月}"></div>
+      <div class="form"><label for="eFolder">放到資料夾</label><input id="eFolder" maxlength="300" value="${esc(r.folder)}" placeholder="例如 會計/發票/{年-月}、郵件/外送對帳/{年-月}"></div>
       <p class="form-error" id="eError" role="alert"></p>
       <div class="row-buttons" style="justify-content:flex-end"><button type="button" class="secondary" id="eCancel">取消</button><button type="button" id="eSave">儲存規則</button></div></div>`;
   }
   function condRow(c, i) {
     const f = FIELDS[c.field] || FIELDS.subject;
-    return `<div class="row3" data-cond="${i}"><select data-k="field" aria-label="欄位">${Object.entries(FIELDS).map(([k, v]) => `<option value="${k}" ${k === c.field ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+    const opt = ([k, v]) => `<option value="${k}" ${k === c.field ? 'selected' : ''}>${v.label}</option>`;
+    const entries = Object.entries(FIELDS);
+    return `<div class="row3" data-cond="${i}"><select data-k="field" aria-label="欄位"><optgroup label="所有檔案">${entries.filter(([k]) => FILE_FIELDS.includes(k)).map(opt).join('')}</optgroup><optgroup label="只有郵件（.msg）">${entries.filter(([k]) => !FILE_FIELDS.includes(k)).map(opt).join('')}</optgroup></select>
       <select data-k="op" aria-label="比對方式">${Object.entries(f.ops).map(([k, v]) => `<option value="${k}" ${k === c.op ? 'selected' : ''}>${v}</option>`).join('')}</select>
-      <input data-k="value" maxlength="200" value="${esc(c.value)}" ${c.field === 'attachments' ? 'disabled placeholder="—"' : `placeholder="${c.field === 'attachmentType' ? '例如 xlsx, pdf' : c.op === 'domain' ? '例如 example.com' : '例如 盤點, 庫存'}"`} aria-label="值">
+      <input data-k="value" maxlength="200" value="${esc(c.value)}" ${c.field === 'size' ? 'type="number" min="0" step="0.1" inputmode="decimal"' : ''} ${c.field === 'attachments' ? 'disabled placeholder="—"' : `placeholder="${PLACE[c.field] || (c.op === 'domain' ? PLACE.domain : '例如 盤點, 庫存')}"`} aria-label="值">
       <button type="button" class="secondary" data-rm="${i}" aria-label="刪除條件" ${editing.conds.length < 2 ? 'disabled' : ''}>✕</button></div>`;
   }
   // 從表單讀回編輯中的規則。
@@ -74,10 +85,8 @@ export function createRulesPage({ call, view, head, isAlive, back }) {
   function checkRule(r) {
     if (!r.name.trim()) return '請填規則名稱';
     if (r.conds.some(c => c.field !== 'attachments' && !c.value.trim())) return '每個條件都要填值';
-    const folder = r.folder.split('/').map(s => s.trim()).filter(Boolean);
-    if (folder[0] !== '郵件' || folder.length < 2) return '資料夾要在「郵件」底下，例如 郵件/外送對帳/{年-月}';
-    if (folder.some(p => /["*:<>?\\|]/.test(p.replace(/\{[^}]+\}/g, '')))) return '資料夾名稱不能有 " * : < > ? \\ | 這些符號';
-    return '';
+    if (r.conds.some(c => c.field === 'size' && !(Number(c.value) >= 0))) return '大小請填數字（MB）';
+    return badFolder(r.folder);
   }
   function bind() {
     const $ = s => view.querySelector(s);
@@ -95,7 +104,7 @@ export function createRulesPage({ call, view, head, isAlive, back }) {
     view.querySelectorAll('[data-toggle]').forEach(box => box.addEventListener('change', () => { const next = rules.map(r => ({ ...r })); next[+box.dataset.toggle].enabled = box.checked; save(next, box.checked ? '已啟用' : '已停用'); }));
     $('#rSample').addEventListener('change', async e => {
       const files = [...e.target.files]; e.target.value = '';
-      for (const f of files) { try { samples.push({ name: f.name, msg: await parseMsgBytes(await f.arrayBuffer()) }); } catch (err) { samples.push({ name: f.name, error: err.message }); } }
+      for (const f of files) samples.push(await fileContext(f));
       drawSamples();
     });
     if (!editing) return;
@@ -103,7 +112,7 @@ export function createRulesPage({ call, view, head, isAlive, back }) {
     conds.addEventListener('change', e => { if (e.target.dataset.k === 'field') { readEditor(); const i = +e.target.closest('[data-cond]').dataset.cond; editing.conds[i].op = Object.keys(FIELDS[editing.conds[i].field].ops)[0]; if (editing.conds[i].field === 'attachments') editing.conds[i].value = ''; conds.innerHTML = editing.conds.map(condRow).join(''); } drawSamples(); });
     conds.addEventListener('input', () => drawSamples());
     conds.addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; readEditor(); editing.conds.splice(+b.dataset.rm, 1); render(); });
-    $('#eAddCond').onclick = () => { readEditor(); editing.conds.push({ field: 'subject', op: 'contains', value: '' }); render(); };
+    $('#eAddCond').onclick = () => { readEditor(); editing.conds.push({ field: 'name', op: 'contains', value: '' }); render(); };
     for (const id of ['#eName', '#eMatch', '#eFolder']) $(id).addEventListener('input', () => drawSamples());
     $('#eCancel').onclick = () => { editing = null; editIndex = -1; render(); };
     $('#eSave').onclick = async () => {
@@ -121,11 +130,11 @@ export function createRulesPage({ call, view, head, isAlive, back }) {
     const box = view.querySelector('#rSampleOut'); if (!box) return;
     if (!samples.length) { box.innerHTML = ''; return; }
     const draft = editing ? readEditor() : null;
-    box.innerHTML = `<div class="table-wrap"><table style="margin-top:10px"><thead><tr><th>郵件</th><th>寄件者／主旨</th><th>目前規則會分到</th>${draft ? '<th>編輯中的規則</th>' : ''}</tr></thead><tbody>${samples.map(s => {
-      if (s.error) return `<tr><td>${esc(s.name)}</td><td colspan="${draft ? 3 : 2}" class="status error">無法解析：${esc(s.error)}</td></tr>`;
-      const c = classify(rules, s.msg);
-      const d = draft ? (ruleMatch({ ...draft, enabled: true }, s.msg) ? `<span class="tag">✓ 符合</span> → <code>${esc(fillFolder(draft.folder, s.msg))}</code>` : '<span class="muted">不符合</span>') : '';
-      return `<tr><td>${esc(s.name)}</td><td><small>${esc(s.msg.from.name || s.msg.from.email || '（未知寄件者）')}</small><br>${esc(s.msg.subject)}</td><td><span class="tag ${c.rule ? 'cat' : 'warn'}">📁 ${esc(c.folder)}</span>${c.rule ? `<span class="why">規則「${esc(c.rule)}」</span>` : ''}</td>${draft ? `<td>${d}</td>` : ''}</tr>`;
+    box.innerHTML = `<div class="table-wrap"><table style="margin-top:10px"><thead><tr><th>檔案</th><th>內容</th><th>目前規則會分到</th>${draft ? '<th>編輯中的規則</th>' : ''}</tr></thead><tbody>${samples.map(s => {
+      const c = classify(rules, s);
+      const d = draft ? (ruleMatch({ ...draft, enabled: true }, s) ? `<span class="tag">✓ 符合</span> → <code>${esc(fillFolder(draft.folder, s))}</code>` : '<span class="muted">不符合</span>') : '';
+      const about = s.msg ? `<small>${esc(s.msg.from?.name || s.msg.from?.email || '（未知寄件者）')}</small><br>${esc(s.msg.subject)}` : `${esc(s.type)} · ${size(s.size)}${s.parseError ? '<span class="why status error">郵件無法解析，只比對檔案條件</span>' : ''}`;
+      return `<tr><td>${esc(s.name)}</td><td>${about}</td><td><span class="tag ${c.rule ? 'cat' : 'warn'}">📁 ${esc(c.folder)}</span>${c.rule ? `<span class="why">規則「${esc(c.rule)}」</span>` : ''}</td>${draft ? `<td>${d}</td>` : ''}</tr>`;
     }).join('')}</tbody></table></div><p class="muted" style="margin-top:8px"><a href="#" id="rClear">清除試跑清單</a></p>`;
     box.querySelector('#rClear').onclick = e => { e.preventDefault(); samples = []; drawSamples(); };
   }

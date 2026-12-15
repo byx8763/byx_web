@@ -1,8 +1,8 @@
 /* 資料中心：上傳到 OneDrive（只有管理員）。
    後端（Azure onedrive/{action}）確認是管理員後，替每個檔案建立一次性的上傳網址；
-   瀏覽器直接把檔案分段傳到 OneDrive，不經過 Azure。檔案依「類型／月份」自動分到子資料夾。 */
-import { classify, UNSORTED, draftFromMsg, fillFolder } from './msg-rules.mjs?v=20261215b';
-import { parseMsgBytes, openMsgPreview } from './msg-view.mjs?v=20261215b';
+   瀏覽器直接把檔案分段傳到 OneDrive，不經過 Azure。檔案先照「分類規則」分，都不符合就依「類型／月份」放。 */
+import { classify, UNSORTED, draftFromMsg, fillFolder } from './msg-rules.mjs?v=20261216a';
+import { parseMsgBytes, openMsgPreview } from './msg-view.mjs?v=20261216a';
 
 const CHUNK = 320 * 1024 * 32; // 10 MiB，OneDrive 規定分段大小要是 320 KiB 的倍數
 const TYPES_FALLBACK = [['試算表', ['xlsx', 'xls', 'xlsm', 'xlsb', 'csv', 'ods', 'numbers']], ['PDF', ['pdf']], ['文件', ['doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'pages', 'ppt', 'pptx', 'odp', 'key']], ['圖片', ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp', 'tif', 'tiff', 'svg']], ['影片', ['mp4', 'mov', 'avi', 'mkv', 'wmv', 'm4v', 'webm']], ['音訊', ['mp3', 'm4a', 'wav', 'aac', 'flac', 'ogg']], ['壓縮檔', ['zip', 'rar', '7z', 'tar', 'gz']], ['郵件', ['msg', 'eml']]];
@@ -61,7 +61,20 @@ export async function uploadFile(url, file, onProgress, { put = putChunk, wait =
   return item;
 }
 
-const isMsg = name => /\.msg$/i.test(name);
+export const isMsg = name => /\.msg$/i.test(name);
+// 分類用的資料：.msg 會先在瀏覽器解析，讓郵件條件（寄件者、主旨…）也能比對。
+export async function fileContext(file, types) {
+  const ctx = { name: file.name, size: file.size, type: typeOf(file.name, types), msg: null };
+  if (isMsg(file.name)) { try { ctx.msg = await parseMsgBytes(await file.arrayBuffer()); } catch { ctx.parseError = true; } }
+  return ctx;
+}
+// 移動或「上傳到這裡」時可以選的資料夾：規則用到的、最近出現過的。
+export function knownFolders(rules, extra = [], ctx = { type: '其他' }) {
+  const set = new Set([UNSORTED]);
+  for (const r of rules || []) if (!/\{寄件者名稱\}/.test(r.folder)) set.add(fillFolder(r.folder, ctx));
+  for (const f of extra) if (f) set.add(f);
+  return [...set].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+}
 export function createOneDrivePage({ call, callRaw, view, head, isAlive, goRules }) {
   let info = null, queue = [], running = false, recent = [], rules = [];
 
@@ -75,16 +88,16 @@ export function createOneDrivePage({ call, callRaw, view, head, isAlive, goRules
     if (info.linked) loadRecent();
   }
   const statusCard = () => info.linked
-    ? `<div class="card"><div class="sec-head"><div><h2>☁️ OneDrive 已連結</h2><p class="muted"><b>${esc(info.account)}</b> · 上傳到 <code>${esc(info.folder)}</code> · 自動分類：類型／月份 · 單檔上限 ${Math.round(info.maxBytes / 1048576)} MB</p></div>
+    ? `<div class="card"><div class="sec-head"><div><h2>☁️ OneDrive 已連結</h2><p class="muted"><b>${esc(info.account)}</b> · 上傳到 <code>${esc(info.folder)}</code> · 自動分類：分類規則（${rules.filter(r => r.enabled !== false).length} 條）＋類型／月份 · 單檔上限 ${Math.round(info.maxBytes / 1048576)} MB</p></div>
         <div class="row-buttons"><button type="button" class="secondary" id="odRelink">重新連結</button><button type="button" class="secondary" id="odUnlink">取消連結</button></div></div></div>`
     : `<div class="card"><div class="sec-head"><div><h2>☁️ 還沒有連結 OneDrive</h2><p class="muted">用要存放檔案的 outlook／hotmail 帳號授權一次，之後所有管理員上傳的檔案都會存到這個帳號的 <code>${esc(info.folder)}</code>。</p></div>
         <div class="row-buttons"><button type="button" id="odLink">連結 OneDrive</button></div></div></div>`;
   function render() {
     view.innerHTML = statusCard() + (info.linked ? `
-      <div class="card" style="margin-top:16px"><h2>上傳檔案</h2><div class="sec-head"><p class="muted">可一次選多個檔案。依檔案類型和上傳月份自動放進子資料夾（例如 <code>試算表/${taipeiMonth()}</code>）；Outlook 郵件（.msg）照「郵件分類規則」分類（目前 ${rules.filter(r => r.enabled !== false).length} 條），可以先預覽。同名檔案自動改名，不會覆蓋。</p><button type="button" class="secondary" id="odRules">📧 郵件分類規則</button></div>
+      <div class="card" style="margin-top:16px"><h2>上傳檔案</h2><div class="sec-head"><p class="muted">可一次選多個檔案。先照「分類規則」由上往下比對；都不符合就依類型和上傳月份放（例如 <code>試算表/${taipeiMonth()}</code>，郵件放 <code>${UNSORTED}</code>）。Outlook 郵件（.msg）可以先預覽。同名檔案自動改名，不會覆蓋。</p><button type="button" class="secondary" id="odRules">🗂️ 分類規則</button></div>
         <label class="drop" id="odDrop" style="margin-top:14px"><input type="file" multiple id="odInput"><strong>拖曳檔案到這裡</strong> 或 點選選擇檔案<br><small>單檔最大 ${Math.round(info.maxBytes / 1048576)} MB・不收執行檔（.exe、.bat 等）${info.allowed?.length ? '・只收 ' + esc(info.allowed.map(e => '.' + e).join('、')) : ''}</small></label>
         <div class="table-wrap"><table style="margin-top:14px" id="odQueue" hidden><thead><tr><th>檔案</th><th>大小</th><th>分類到</th><th>狀態</th></tr></thead><tbody></tbody></table></div></div>
-      <div class="card" style="margin-top:16px"><div class="sec-head"><div><h2>最近上傳</h2><p class="muted">從資料中心上傳的最新 50 個檔案，點檔名在 OneDrive 開啟；郵件可以預覽、移到其他資料夾。</p></div><button type="button" class="secondary" id="odRefresh">重新整理</button></div>
+      <div class="card" style="margin-top:16px"><div class="sec-head"><div><h2>最近上傳</h2><p class="muted">從資料中心上傳的最新 50 個檔案，點檔名在 OneDrive 開啟；郵件可以預覽、移到其他資料夾。要看整個資料夾請到「📂 OneDrive 檔案」。</p></div><button type="button" class="secondary" id="odRefresh">重新整理</button></div>
         <div class="table-wrap" id="odRecent"><p class="empty">讀取中…</p></div></div>` : '');
     bind();
   }
@@ -110,14 +123,15 @@ export function createOneDrivePage({ call, callRaw, view, head, isAlive, goRules
     const jobs = [];
     for (const file of files) {
       const problem = precheck(file, info);
-      const job = { file, folder: problem ? '' : `${typeOf(file.name, info.types)}/${taipeiMonth()}`, state: problem ? 'error' : isMsg(file.name) ? 'parse' : 'wait', message: problem, done: 0 };
+      const job = { file, folder: '', state: problem ? 'error' : 'parse', message: problem, done: 0 };
       queue.push(job); jobs.push(job);
     }
     drawQueue();
-    // .msg 先在瀏覽器解析，再依規則決定資料夾；解析失敗的放「郵件/未分類」。
+    // 每個檔案都照分類規則決定資料夾（.msg 先在瀏覽器解析）；解析失敗的郵件放「郵件/未分類」。
     for (const job of jobs.filter(j => j.state === 'parse')) {
-      try { const msg = await parseMsgBytes(await job.file.arrayBuffer()); const c = classify(rules, msg); Object.assign(job, { folder: c.folder, rule: c.rule, why: c.rule ? `符合規則「${c.rule}」：${c.why}` : '沒有符合的規則' }); }
-      catch { Object.assign(job, { folder: UNSORTED, why: '無法解析這封郵件，放到未分類' }); }
+      const ctx = await fileContext(job.file, info.types);
+      const c = classify(rules, ctx);
+      Object.assign(job, { folder: c.folder, rule: c.rule, why: c.rule ? `符合規則「${c.rule}」：${c.why}` : ctx.parseError ? '無法解析這封郵件，放到未分類' : ctx.type === '郵件' ? '沒有符合的規則，放到未分類' : rules.length ? '沒有符合的規則，照類型／月份' : '' });
       job.state = 'wait'; drawRow(job);
     }
     pump();
@@ -150,7 +164,7 @@ export function createOneDrivePage({ call, callRaw, view, head, isAlive, goRules
       for (let job; (job = queue.find(j => j.state === 'wait'));) {
         job.state = 'up'; drawRow(job);
         try {
-          const session = await call('session', 'POST', { name: job.file.name, size: job.file.size, ...(isMsg(job.file.name) ? { folder: job.folder } : {}) });
+          const session = await call('session', 'POST', { name: job.file.name, size: job.file.size, folder: job.folder });
           job.folder = session.folder || job.folder;
           let last = 0;
           const item = await uploadFile(session.uploadUrl, job.file, done => { job.done = done; if (Date.now() - last > 200) { last = Date.now(); drawRow(job); } });
@@ -178,14 +192,7 @@ export function createOneDrivePage({ call, callRaw, view, head, isAlive, goRules
   }
 
   /* ---------- 郵件預覽與移動 ---------- */
-  // 移動時可選的資料夾：規則用到的、最近上傳裡出現過的、未分類。
-  function mailFolders(msg) {
-    const set = new Set([UNSORTED]);
-    for (const r of rules) set.add(fillFolder(r.folder, msg || {}));
-    for (const f of recent) if ((f.folder || '').startsWith('郵件/')) set.add(f.folder);
-    for (const j of queue) if ((j.folder || '').startsWith('郵件/')) set.add(j.folder);
-    return [...set].sort();
-  }
+  const mailFolders = () => knownFolders(rules, [...recent.map(f => f.folder), ...queue.map(j => j.folder)], { type: '郵件' });
   const ruleDraft = (msg, folder) => { sessionStorage.setItem('od_rule_draft', JSON.stringify(draftFromMsg(msg, folder))); goRules(true); };
   function previewJob(job) {
     if (!job) return;

@@ -87,7 +87,7 @@ export async function openMsgPreview(opts) {
   const body = bodyDocument(msg);
   const atts = msg.attachments.filter(a => !a.inline && !a.hidden);
   const initial = (msg.from.name || msg.from.email || '?').trim().slice(0, 1).toUpperCase();
-  main.innerHTML = `${opts.move ? `<div class="movebox"><b>📁 移到資料夾</b><input list="mailFolders" data-folder value="${esc(opts.suggest || '')}" placeholder="例如 郵件/廠商/2026-12" aria-label="目標資料夾"><datalist id="mailFolders">${(opts.folders || []).map(f => `<option value="${esc(f)}">`).join('')}</datalist><button type="button" data-move>移動</button>${opts.createRule ? '<button type="button" class="secondary" data-rule>移動並建立規則…</button>' : ''}<span class="hint2" data-movemsg>資料夾要在「郵件」底下；不存在會自動建立。「移動並建立規則」會用這封信的寄件者預先填好一條規則，以後同類信件自動分過去。</span></div>` : ''}
+  main.innerHTML = `${opts.move ? `<div class="movebox"><b>📁 移到資料夾</b><input list="mailFolders" data-folder value="${esc(opts.suggest || '')}" placeholder="例如 郵件/廠商/2026-12" aria-label="目標資料夾"><datalist id="mailFolders">${(opts.folders || []).map(f => `<option value="${esc(f)}">`).join('')}</datalist><button type="button" data-move>移動</button>${opts.createRule ? '<button type="button" class="secondary" data-rule>移動並建立規則…</button>' : ''}<span class="hint2" data-movemsg>可以選現有的資料夾或輸入新的（例如 郵件/廠商/2026-12），不存在會自動建立。「移動並建立規則」會用這封信的寄件者預先填好一條規則，以後同類信件自動分過去。</span></div>` : ''}
     <h1 class="mail-subj">${esc(msg.subject || '（沒有主旨）')}</h1>
     <div class="mail-head"><div class="mail-av">${esc(initial)}</div><div class="mail-who"><div><b>${person(msg.from) || '（未知寄件者）'}</b></div>
       ${msg.to.length ? `<div class="muted">收件者：${people(msg.to)}</div>` : ''}${msg.cc.length ? `<div class="muted">副本：${people(msg.cc)}</div>` : ''}${msg.bcc.length ? `<div class="muted">密件副本：${people(msg.bcc)}</div>` : ''}</div>
@@ -105,7 +105,7 @@ export async function openMsgPreview(opts) {
     const input = main.querySelector('[data-folder]'), note = main.querySelector('[data-movemsg]');
     const go = async withRule => {
       const folder = input.value.split('/').map(s => s.trim()).filter(Boolean).join('/');
-      if (!folder.startsWith('郵件/') && folder !== '郵件') { note.textContent = '資料夾要在「郵件」底下，例如 郵件/廠商/2026-12'; note.classList.add('error'); return; }
+      if (!folder || folder.split('/').some(p => p === '.' || p === '..' || /["*:<>?\\|]/.test(p))) { note.textContent = '請輸入資料夾，例如 郵件/廠商/2026-12（不能有 " * : < > ? \\ | 這些符號）'; note.classList.add('error'); return; }
       main.querySelectorAll('.movebox button').forEach(b => { b.disabled = true; });
       try {
         const moved = await opts.move(folder);

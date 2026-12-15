@@ -1,0 +1,53 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { classify, condMatch, fillFolder, draftFromMsg, values, UNSORTED } from '../msg-rules.mjs';
+
+const msg = {
+  subject: 'RE: 12月盤點差異說明', date: '2026-12-14T08:32:00Z',
+  from: { name: '陳志明', email: 'chen.zm@Hukou.Example.com' },
+  to: [{ name: '王小美', email: 'wang@example.com' }], cc: [{ name: '區經理', email: 'area@hq.example.com' }],
+  text: '附件是盤點表', html: '<p>附件是<b>盤點表</b></p>',
+  attachments: [{ name: '盤點表.XLSX' }, { name: 'logo.png', hidden: true }],
+};
+const rule = (conds, folder = '郵件/x', match = 'all', extra = {}) => ({ name: 'r', enabled: true, match, conds, folder, ...extra });
+
+test('comma-separated values', () => assert.deepEqual(values('foodpanda， ubereats ,、'), ['foodpanda', 'ubereats']));
+
+test('each field/op', () => {
+  const ok = (field, op, value) => condMatch({ field, op, value }, msg);
+  assert.ok(ok('from', 'domain', 'example.com'));         // 子網域也算
+  assert.ok(ok('from', 'domain', '@hukou.example.com'));
+  assert.ok(!ok('from', 'domain', 'ample.com'));
+  assert.ok(ok('from', 'equals', 'chen.zm@hukou.example.com'));
+  assert.ok(ok('from', 'contains', '志明'));
+  assert.ok(ok('recipients', 'domain', 'hq.example.com'));  // 副本也算
+  assert.ok(ok('subject', 'contains', '盤點, 庫存'));
+  assert.ok(ok('subject', 'startsWith', '12月'));             // 去掉 RE:
+  assert.ok(ok('body', 'contains', '盤點表'));
+  assert.ok(ok('attachments', 'has', ''));
+  assert.ok(!ok('attachments', 'none', ''));
+  assert.ok(ok('attachmentType', 'equals', 'xlsx'));
+  assert.ok(!ok('attachmentType', 'equals', 'png'));          // 內嵌圖片不算附件
+});
+
+test('first matching enabled rule wins; unmatched → 未分類', () => {
+  const rules = [
+    rule([{ field: 'subject', op: 'contains', value: '公告' }], '郵件/公告'),
+    rule([{ field: 'subject', op: 'contains', value: '盤點' }], '郵件/盤點/{年-月}', 'all', { enabled: false }),
+    rule([{ field: 'subject', op: 'contains', value: '盤點' }, { field: 'attachments', op: 'has' }], '郵件/盤點/{年}/{寄件者名稱}', 'all', { name: '盤點' }),
+  ];
+  assert.deepEqual(classify(rules, msg), { folder: '郵件/盤點/2026/陳志明', rule: '盤點', why: '主旨包含「盤點」，且 有附件' });
+  assert.deepEqual(classify(rules, { ...msg, subject: 'hi', attachments: [] }), { folder: UNSORTED, rule: null, why: '' });
+  assert.equal(classify([rule([{ field: 'subject', op: 'contains', value: 'zzz' }, { field: 'attachments', op: 'has' }], '郵件/a', 'any')], msg).folder, '郵件/a');
+});
+
+test('placeholders use the Taipei date of the mail and sanitize sender names', () => {
+  assert.equal(fillFolder('郵件/{年-月}', { date: '2026-11-30T17:00:00Z' }), '郵件/2026-12');
+  assert.equal(fillFolder('郵件/{寄件者名稱}', { from: { name: 'A/B:C' } }), '郵件/A_B_C');
+  assert.equal(fillFolder('郵件//x/ ', {}), '郵件/x');
+});
+
+test('rule draft from a mail', () => {
+  assert.deepEqual(draftFromMsg(msg, '郵件/廠商/2026-12'), { name: '廠商', enabled: true, match: 'all', conds: [{ field: 'from', op: 'domain', value: 'hukou.example.com' }], folder: '郵件/廠商/{年-月}' });
+  assert.equal(draftFromMsg({ ...msg, from: { email: 'a@gmail.com' } }, '郵件/x').conds[0].op, 'equals');
+});

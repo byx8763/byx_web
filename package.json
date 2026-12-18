@@ -3,10 +3,12 @@
   "private": true,
   "description": "靜態網站，由 GitHub Pages 直接發布，沒有建置步驟。這裡只用來釘住前端套件版本。",
   "scripts": {
-    "vendor:master-ui": "mkdir -p vendor/master-ui && cp node_modules/@master/ui/dist/base.css vendor/master-ui/base.css && cp node_modules/@master/ui/dist/standalone.css vendor/master-ui/master-ui.css && cp node_modules/@master/ui/LICENSE vendor/master-ui/LICENSE",
+    "vendor:master-ui": "mkdir -p vendor/master-ui/behaviors && cp node_modules/@master/ui/dist/base.css vendor/master-ui/base.css && cp node_modules/@master/ui/dist/standalone.css vendor/master-ui/master-ui.css && cp node_modules/@master/ui/behaviors/chart-core.js node_modules/@master/ui/behaviors/chart-cartesian.js vendor/master-ui/behaviors/ && cp node_modules/@master/ui/LICENSE vendor/master-ui/LICENSE",
+    "vendor:icons": "mkdir -p vendor/master-icons && cp node_modules/@master/icons/LICENSE vendor/master-icons/LICENSE && node tools/build-icons.mjs",
     "test": "node --test store-data/test/*.test.mjs"
   },
   "dependencies": {
+    "@master/icons": "1.0.7",
     "@master/ui": "2.4.0"
   }
 }

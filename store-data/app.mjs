@@ -64,7 +64,8 @@ function showGate(which, status = '') {
   $('gateStatus').textContent = status;
 }
 async function start() {
-  await new Promise(r => document.readyState === 'complete' ? r() : window.addEventListener('load', r, { once: true }));
+  // 只等 HTML 解析完（defer 的登入元件此時已執行），不必等圖片、樣式表等全部資源載完。
+  if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
   try { await initAzure(); } catch (e) { identity = null; azureError = e.message; }
   try {
     // 和管理平台一樣：這個分頁已用公司登入（Azure）時優先使用。
@@ -201,16 +202,28 @@ const db = {
 };
 
 async function enter() {
-  me = await db.me();
+  // 帳號、門店名稱、門店清單、涵蓋日期、忽略名單同時讀取，不再一個等一個。
+  // 涵蓋日期先用上次選的門店去抓；門店清單回來後若選到別間再補抓。
+  const guess = localStorage.getItem('sd_store') || DEFAULT_STORE;
+  const [meR, namesR, storesR, covR, ignR] = await Promise.allSettled([
+    db.me(),
+    fetch('../restaurants/stores.json').then(r => r.json()),
+    db.stores(),
+    db.coverage(guess),
+    db.ignored(),
+  ]);
+  if (meR.status === 'rejected') throw meR.reason;
+  me = meR.value;
   if (!me) return showGate('denied');
+  if (storesR.status === 'rejected') throw storesR.reason;
   document.body.classList.remove('pending'); $('gate').hidden = true; $('app').hidden = false;
   const account = authMode === 'azure' ? identity.getActiveAccount() || identity.getAllAccounts()[0] : null;
   const name = me.display_name || me.email || account?.name || account?.username || '—';
   $('whoName').textContent = name; $('avatar').textContent = $('mAvatar').textContent = name.slice(0, 1); $('whoRole').textContent = me.is_admin ? '管理員' : '一般帳號';
   document.querySelectorAll('[data-admin]').forEach(el => { el.hidden = !me.is_admin; });
-  await loadStores();
-  await loadCoverage();
-  await loadIgnored();
+  loadStores(namesR.status === 'fulfilled' ? namesR.value : [], storesR.value);
+  if (store() === guess && covR.status === 'fulfilled') applyCoverage(covR.value); else await loadCoverage();
+  applyIgnored(ignR.status === 'fulfilled' ? ignR.value : []);
   window.addEventListener('hashchange', route);
   route();
 }
@@ -240,12 +253,11 @@ $('side').addEventListener('click', e => { if (e.target.closest('a')) setMenu(fa
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { setMenu(false); $('menuBtn').focus(); } });
 
 /* ---------- 門店與資料涵蓋範圍 ---------- */
-async function loadStores() {
+function loadStores(list, codes) {
   try {
-    const list = await (await fetch('../restaurants/stores.json')).json();
     for (const s of list) { storeNames[s.id] = s.name.replace(/餐廳$/, ''); nameToStore[storeNames[s.id]] = s.id; }
   } catch {}
-  stores = [...new Set([DEFAULT_STORE, ...await db.stores()])].sort();
+  stores = [...new Set([DEFAULT_STORE, ...codes])].sort();
   const saved = localStorage.getItem('sd_store');
   $('store').innerHTML = byName(stores).map(storeOption).join('');
   $('store').value = stores.includes(saved) ? saved : DEFAULT_STORE;
@@ -259,14 +271,22 @@ const storeOption = c => `<option value="${c}" title="${c}">${esc(nameOf(c))}</o
 async function loadCoverage() {
   let data = [];
   try { data = await db.coverage(store()); } catch {}
+  applyCoverage(data);
+}
+function applyCoverage(data) {
   coverage = Object.fromEntries(KINDS.map(([k]) => [k, new Set()]));
   for (const r of data) coverage[r.kind]?.add(r.biz_date);
   computeGaps(); renderGapAlert();
 }
 /* 忽略名單：只影響 D365 品項明細與 POS 商品明細的顯示。 */
 async function loadIgnored() {
+  let data = [];
+  try { data = await db.ignored(); } catch {}
+  applyIgnored(data);
+}
+function applyIgnored(data) {
   ignored = { d365: new Set(), pos: new Set() };
-  try { for (const r of await db.ignored()) ignored[r.kind]?.add(r.sku); } catch {}
+  for (const r of data || []) ignored[r.kind]?.add(r.sku);
 }
 const hiddenNote = n => n ? ` · 忽略名單隱藏 ${n} 項${me.is_admin ? '（<a href="#ignore">管理</a>）' : ''}` : '';
 const latest = k => [...coverage[k]].sort().pop() || null;

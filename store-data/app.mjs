@@ -8,6 +8,7 @@ import { dataTable } from './table.mjs?v=20261218d';
 import { createOneDrivePage } from './onedrive.mjs?v=20261218d';
 import { createRulesPage } from './msg-rules-page.mjs?v=20261218d';
 import { createFilesPage } from './files.mjs?v=20261218d';
+import { createPlacesPage } from './places-page.mjs?v=20261219a';
 const ic = n => `<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 import { chartCore, chartForms } from '../vendor/master-ui/behaviors/chart-core.js?v=2.4.0';
 import { chartCartesian } from '../vendor/master-ui/behaviors/chart-cartesian.js?v=2.4.0';
@@ -157,7 +158,7 @@ async function backend(path, method = 'GET', body) {
     headers = { Authorization: 'Bearer ' + data.session.access_token, apikey: localStorage.getItem('health_public_key') || '' };
   }
   const res = await fetch(window.AZURE_SITE_CONFIG.apiBase + path, { method, headers: { ...headers, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
-  let data; try { data = await res.json(); } catch { throw new Error(res.status === 404 ? 'Azure 後端尚未更新 OneDrive 上傳功能，請聯絡管理員部署' : `資料服務發生錯誤（${res.status}）`); }
+  let data; try { data = await res.json(); } catch { throw new Error(res.status === 404 ? 'Azure 後端尚未部署這個功能，請聯絡管理員部署' : `資料服務發生錯誤（${res.status}）`); }
   if (res.status === 401) throw new Error('登入已失效，請登出後重新登入');
   if (!res.ok) throw Object.assign(new Error(data.error || '資料服務發生錯誤'), { code: data.code || '' });
   return data;
@@ -323,13 +324,13 @@ function setHash(p, obj, replace = false) {
   if (replace) history.replaceState(null, '', h); else if (location.hash !== h) location.hash = h; else route();
 }
 const patch = (obj, replace = true) => setHash(page(), { ...params(), ...obj }, replace);
-const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage, files: filesPage, msgrules: msgRulesPage };
-const ADMIN_PAGES = ['import', 'ignore', 'onedrive', 'files', 'msgrules'];
+const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage, files: filesPage, msgrules: msgRulesPage, places: placesPage };
+const ADMIN_PAGES = ['import', 'ignore', 'onedrive', 'files', 'msgrules', 'places'];
 let routeToken = 0;
 async function route() {
   let p = page();
   if (!PAGES[p] || (ADMIN_PAGES.includes(p) && !me.is_admin)) p = 'sales';
-  $('store').hidden = ['onedrive', 'files', 'msgrules'].includes(p); // OneDrive 和門店無關
+  $('store').hidden = ['onedrive', 'files', 'msgrules', 'places'].includes(p); // OneDrive、分店資料更新和門店無關
   document.querySelectorAll('[data-nav]').forEach(a => a.dataset.nav === p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   renderGapAlert();
   const token = ++routeToken;
@@ -889,6 +890,11 @@ function filesPage(q, alive) {
 }
 function msgRulesPage(q, alive) {
   return createRulesPage({ call: oneDriveCall, view: $('view'), head, isAlive: alive, back: () => setHash('onedrive', {}) }).show();
+}
+
+/* ---------- 分店資料更新（管理員）：Google Places API 金鑰與更新頻率 ---------- */
+function placesPage(q, alive) {
+  return createPlacesPage({ call: (action, method, body) => backend('/places/' + action, method, body), view: $('view'), head, isAlive: alive }).show();
 }
 
 start().catch(e => showGate('login', '發生錯誤：' + e.message));

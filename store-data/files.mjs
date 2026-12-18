@@ -1,8 +1,8 @@
 /* 資料中心：OneDrive 檔案（只有管理員）。瀏覽「網站上傳」資料夾，開啟郵件（.msg）、PDF、圖片，
    新增資料夾、把檔案上傳到目前的資料夾、把檔案移到別的資料夾。後端只讓我們碰上傳資料夾底下的東西。 */
-import { size, uploadFile, precheck, isMsg, knownFolders, fileContext } from './onedrive.mjs?v=20261218c';
-import { openMsgPreview } from './msg-view.mjs?v=20261218c';
-import { draftFromMsg, classify } from './msg-rules.mjs?v=20261218c';
+import { size, uploadFile, precheck, isMsg, knownFolders, fileContext } from './onedrive.mjs?v=20261218d';
+import { openMsgPreview } from './msg-view.mjs?v=20261218d';
+import { draftFromMsg, classify } from './msg-rules.mjs?v=20261218d';
 const ic = n => `<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

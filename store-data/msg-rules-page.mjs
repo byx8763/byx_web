@@ -1,7 +1,7 @@
 /* 分類規則（管理員）：新增、編輯、排序、停用；每次修改直接存到 Azure 後端。所有上傳的檔案都會套用。
    試跑：選幾個檔案，看會被哪條規則分到哪裡（只在瀏覽器裡比對，不會上傳）。 */
-import { FIELDS, FILE_FIELDS, PLACEHOLDERS, UNSORTED, classify, describe, ruleMatch, fillFolder, isMailRule } from './msg-rules.mjs?v=20261218c';
-import { fileContext, size } from './onedrive.mjs?v=20261218c';
+import { FIELDS, FILE_FIELDS, PLACEHOLDERS, UNSORTED, classify, describe, ruleMatch, fillFolder, isMailRule } from './msg-rules.mjs?v=20261218d';
+import { fileContext, size } from './onedrive.mjs?v=20261218d';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const blankRule = () => ({ name: '', enabled: true, match: 'all', conds: [{ field: 'name', op: 'contains', value: '' }], folder: '' });

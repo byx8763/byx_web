@@ -214,3 +214,6 @@ dialog.fview{width:min(1100px,calc(100% - 24px))}
 .side .nav-item{font-size:.93rem;gap:12px;padding:9px 12px;min-height:auto}
 .side .nav-item .icon{width:18px;height:18px}
 .side .nav-item[aria-current=page]{font-weight:700}
+/* 字級放大：Master UI 預設偏小（以 16px 為基準），資料中心整體放大約 15% */
+:root{font-size:16px;--font-size-micro:.75rem;--font-size-label:.77rem;--font-size-caption:.81rem;--font-size-meta:.83rem;--font-size-secondary:.87rem;--font-size-control:.9rem;--font-size-body:.94rem;--font-size-title:1.03rem}
+table.dt .table-cell,table.dt .table-heading{padding-inline:.65rem}

@@ -1,8 +1,8 @@
 /* 資料中心：上傳到 OneDrive（只有管理員）。
    後端（Azure onedrive/{action}）確認是管理員後，替每個檔案建立一次性的上傳網址；
    瀏覽器直接把檔案分段傳到 OneDrive，不經過 Azure。檔案先照「分類規則」分，都不符合就依「類型／月份」放。 */
-import { classify, UNSORTED, draftFromMsg, fillFolder } from './msg-rules.mjs?v=20261216a';
-import { parseMsgBytes, openMsgPreview } from './msg-view.mjs?v=20261216a';
+import { classify, UNSORTED, draftFromMsg, fillFolder } from './msg-rules.mjs?v=20261218a';
+import { parseMsgBytes, openMsgPreview } from './msg-view.mjs?v=20261218a';
 
 const CHUNK = 320 * 1024 * 32; // 10 MiB，OneDrive 規定分段大小要是 320 KiB 的倍數
 const TYPES_FALLBACK = [['試算表', ['xlsx', 'xls', 'xlsm', 'xlsb', 'csv', 'ods', 'numbers']], ['PDF', ['pdf']], ['文件', ['doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'pages', 'ppt', 'pptx', 'odp', 'key']], ['圖片', ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp', 'tif', 'tiff', 'svg']], ['影片', ['mp4', 'mov', 'avi', 'mkv', 'wmv', 'm4v', 'webm']], ['音訊', ['mp3', 'm4a', 'wav', 'aac', 'flac', 'ogg']], ['壓縮檔', ['zip', 'rar', '7z', 'tar', 'gz']], ['郵件', ['msg', 'eml']]];
@@ -88,16 +88,16 @@ export function createOneDrivePage({ call, callRaw, view, head, isAlive, goRules
     if (info.linked) loadRecent();
   }
   const statusCard = () => info.linked
-    ? `<div class="card"><div class="sec-head"><div><h2>☁️ OneDrive 已連結</h2><p class="muted"><b>${esc(info.account)}</b> · 上傳到 <code>${esc(info.folder)}</code> · 自動分類：分類規則（${rules.filter(r => r.enabled !== false).length} 條）＋類型／月份 · 單檔上限 ${Math.round(info.maxBytes / 1048576)} MB</p></div>
+    ? `<div class="card"><div class="sec-head"><div><h2>OneDrive 已連結</h2><p class="muted"><b>${esc(info.account)}</b> · 上傳到 <code>${esc(info.folder)}</code> · 自動分類：分類規則（${rules.filter(r => r.enabled !== false).length} 條）＋類型／月份 · 單檔上限 ${Math.round(info.maxBytes / 1048576)} MB</p></div>
         <div class="row-buttons"><button type="button" class="secondary" id="odRelink">重新連結</button><button type="button" class="secondary" id="odUnlink">取消連結</button></div></div></div>`
-    : `<div class="card"><div class="sec-head"><div><h2>☁️ 還沒有連結 OneDrive</h2><p class="muted">用要存放檔案的 outlook／hotmail 帳號授權一次，之後所有管理員上傳的檔案都會存到這個帳號的 <code>${esc(info.folder)}</code>。</p></div>
+    : `<div class="card"><div class="sec-head"><div><h2>還沒有連結 OneDrive</h2><p class="muted">用要存放檔案的 outlook／hotmail 帳號授權一次，之後所有管理員上傳的檔案都會存到這個帳號的 <code>${esc(info.folder)}</code>。</p></div>
         <div class="row-buttons"><button type="button" id="odLink">連結 OneDrive</button></div></div></div>`;
   function render() {
     view.innerHTML = statusCard() + (info.linked ? `
-      <div class="card" style="margin-top:16px"><h2>上傳檔案</h2><div class="sec-head"><p class="muted">可一次選多個檔案。先照「分類規則」由上往下比對；都不符合就依類型和上傳月份放（例如 <code>試算表/${taipeiMonth()}</code>，郵件放 <code>${UNSORTED}</code>）。Outlook 郵件（.msg）可以先預覽。同名檔案自動改名，不會覆蓋。</p><button type="button" class="secondary" id="odRules">🗂️ 分類規則</button></div>
+      <div class="card" style="margin-top:16px"><h2>上傳檔案</h2><div class="sec-head"><p class="muted">可一次選多個檔案。先照「分類規則」由上往下比對；都不符合就依類型和上傳月份放（例如 <code>試算表/${taipeiMonth()}</code>，郵件放 <code>${UNSORTED}</code>）。Outlook 郵件（.msg）可以先預覽。同名檔案自動改名，不會覆蓋。</p><button type="button" class="secondary" id="odRules">分類規則</button></div>
         <label class="drop" id="odDrop" style="margin-top:14px"><input type="file" multiple id="odInput"><strong>拖曳檔案到這裡</strong> 或 點選選擇檔案<br><small>單檔最大 ${Math.round(info.maxBytes / 1048576)} MB・不收執行檔（.exe、.bat 等）${info.allowed?.length ? '・只收 ' + esc(info.allowed.map(e => '.' + e).join('、')) : ''}</small></label>
         <div class="table-wrap"><table style="margin-top:14px" id="odQueue" hidden><thead><tr><th>檔案</th><th>大小</th><th>分類到</th><th>狀態</th></tr></thead><tbody></tbody></table></div></div>
-      <div class="card" style="margin-top:16px"><div class="sec-head"><div><h2>最近上傳</h2><p class="muted">從資料中心上傳的最新 50 個檔案，點檔名在 OneDrive 開啟；郵件可以預覽、移到其他資料夾。要看整個資料夾請到「📂 OneDrive 檔案」。</p></div><button type="button" class="secondary" id="odRefresh">重新整理</button></div>
+      <div class="card" style="margin-top:16px"><div class="sec-head"><div><h2>最近上傳</h2><p class="muted">從資料中心上傳的最新 50 個檔案，點檔名在 OneDrive 開啟；郵件可以預覽、移到其他資料夾。要看整個資料夾請到「OneDrive 檔案」。</p></div><button type="button" class="secondary" id="odRefresh">重新整理</button></div>
         <div class="table-wrap" id="odRecent"><p class="empty">讀取中…</p></div></div>` : '');
     bind();
   }
@@ -143,8 +143,8 @@ export function createOneDrivePage({ call, callRaw, view, head, isAlive, goRules
       : job.state === 'up' ? `<span class="od-bar"><i style="width:${pct}%"></i></span> 上傳中 ${pct}%`
       : '<span class="muted">等待中</span>';
     const unsorted = job.folder === UNSORTED;
-    const where = job.folder ? `<span class="tag ${unsorted ? 'warn' : 'cat'}">📁 ${esc(job.folder.split('/').join(' / '))}</span>${job.why ? `<span class="why">${esc(job.why)}${unsorted && job.state === 'done' ? ' · <a href="#" data-preview="' + i + '">預覽並移到資料夾</a>' : ''}</span>` : ''}` : '<span class="muted">—</span>';
-    const preview = isMsg(job.file.name) && job.state !== 'error' ? ` <button type="button" class="mini" data-preview="${i}">👁 預覽</button>` : '';
+    const where = job.folder ? `<span class="tag ${unsorted ? 'warn' : 'cat'}">${esc(job.folder.split('/').join(' / '))}</span>${job.why ? `<span class="why">${esc(job.why)}${unsorted && job.state === 'done' ? ' · <a href="#" data-preview="' + i + '">預覽並移到資料夾</a>' : ''}</span>` : ''}` : '<span class="muted">—</span>';
+    const preview = isMsg(job.file.name) && job.state !== 'error' ? ` <button type="button" class="mini" data-preview="${i}">預覽</button>` : '';
     return `<tr data-i="${i}"><td>${esc(job.name || job.file.name)}${preview}${job.message && job.state === 'done' ? `<span class="why">${esc(job.message)}</span>` : ''}</td><td>${size(job.file.size)}</td><td>${where}</td><td>${job.state === 'parse' ? '<span class="muted">分類中…</span>' : state}</td></tr>`;
   }
   function drawQueue() {
@@ -188,7 +188,7 @@ export function createOneDrivePage({ call, callRaw, view, head, isAlive, goRules
     box.innerHTML = '<p class="empty">讀取中…</p>';
     try { recent = (await call('files')).files || []; }
     catch (e) { box.innerHTML = `<p class="empty status error">讀取失敗：${esc(e.message)}</p>`; return; }
-    box.innerHTML = recent.length ? `<table style="margin-top:10px"><thead><tr><th>時間</th><th>檔案</th><th>資料夾</th><th>大小</th><th>上傳者</th></tr></thead><tbody>${recent.map((f, i) => `<tr><td>${when(f.modified)}</td><td>${safeUrl(f.url) ? `<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">${esc(f.name)}</a>` : esc(f.name)}${isMsg(f.name) ? ` <button type="button" class="mini" data-rpreview="${i}">👁 預覽</button>` : ''}</td><td>${f.folder === UNSORTED ? `<span class="tag warn">${esc(f.folder)}</span>` : esc(f.folder || '（最上層）')}${f.rule ? `<span class="why">規則「${esc(f.rule)}」</span>` : ''}</td><td>${size(f.size)}</td><td>${esc(f.by || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">還沒有從資料中心上傳過檔案。</p>';
+    box.innerHTML = recent.length ? `<table style="margin-top:10px"><thead><tr><th>時間</th><th>檔案</th><th>資料夾</th><th>大小</th><th>上傳者</th></tr></thead><tbody>${recent.map((f, i) => `<tr><td>${when(f.modified)}</td><td>${safeUrl(f.url) ? `<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">${esc(f.name)}</a>` : esc(f.name)}${isMsg(f.name) ? ` <button type="button" class="mini" data-rpreview="${i}">預覽</button>` : ''}</td><td>${f.folder === UNSORTED ? `<span class="tag warn">${esc(f.folder)}</span>` : esc(f.folder || '（最上層）')}${f.rule ? `<span class="why">規則「${esc(f.rule)}」</span>` : ''}</td><td>${size(f.size)}</td><td>${esc(f.by || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">還沒有從資料中心上傳過檔案。</p>';
   }
 
   /* ---------- 郵件預覽與移動 ---------- */
@@ -232,7 +232,7 @@ export function createOneDrivePage({ call, callRaw, view, head, isAlive, goRules
       try {
         const res = await call('link-poll', 'POST', { handle: start.handle });
         if (res.linked) { close(); return load(); }
-      } catch (e) { wait.textContent = '⚠️ ' + e.message; wait.classList.add('status', 'error'); return; }
+      } catch (e) { wait.textContent = e.message; wait.classList.add('status', 'error'); return; }
     }
   }
   async function unlink() {

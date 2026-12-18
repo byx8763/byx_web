@@ -2,12 +2,13 @@
    兩種登入都沿用管理平台的登入（同一個網域）：
    - Supabase：共用 localStorage 的 health_public_key 與工作階段，直接查 Supabase（RLS 保護）。
    - Azure（公司登入）：共用管理平台的 MSAL 登入（同一分頁的 sessionStorage），經由 Azure 後端的 store-data API 讀寫。 */
-import { readSheet } from './sheets.mjs?v=20261212a';
-import { parseAny, dateRange } from './parsers.mjs?v=20261212a';
-import { dataTable } from './table.mjs?v=20261212a';
-import { createOneDrivePage } from './onedrive.mjs?v=20261216a';
-import { createRulesPage } from './msg-rules-page.mjs?v=20261216a';
-import { createFilesPage } from './files.mjs?v=20261216a';
+import { readSheet } from './sheets.mjs?v=20261218a';
+import { parseAny, dateRange } from './parsers.mjs?v=20261218a';
+import { dataTable } from './table.mjs?v=20261218a';
+import { createOneDrivePage } from './onedrive.mjs?v=20261218a';
+import { createRulesPage } from './msg-rules-page.mjs?v=20261218a';
+import { createFilesPage } from './files.mjs?v=20261218a';
+const ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -202,7 +203,7 @@ async function enter() {
   document.body.classList.remove('pending'); $('gate').hidden = true; $('app').hidden = false;
   const account = authMode === 'azure' ? identity.getActiveAccount() || identity.getAllAccounts()[0] : null;
   const name = me.display_name || me.email || account?.name || account?.username || '—';
-  $('whoName').textContent = name; $('avatar').textContent = name.slice(0, 1); $('whoRole').textContent = me.is_admin ? '管理員' : '一般帳號';
+  $('whoName').textContent = name; $('avatar').textContent = $('mAvatar').textContent = name.slice(0, 1); $('whoRole').textContent = me.is_admin ? '管理員' : '一般帳號';
   document.querySelectorAll('[data-admin]').forEach(el => { el.hidden = !me.is_admin; });
   await loadStores();
   await loadCoverage();
@@ -210,6 +211,17 @@ async function enter() {
   window.addEventListener('hashchange', route);
   route();
 }
+
+/* ---------- 手機版：側欄從左邊滑出 ---------- */
+function setMenu(open) {
+  document.body.classList.toggle('menu-open', open);
+  $('scrim').hidden = !open; $('menuBtn').setAttribute('aria-expanded', String(open));
+  if (open) $('side').querySelector('a.nav.on, a.nav')?.focus();
+}
+$('menuBtn').addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+$('scrim').addEventListener('click', () => setMenu(false));
+$('side').addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { setMenu(false); $('menuBtn').focus(); } });
 
 /* ---------- 門店與資料涵蓋範圍 ---------- */
 async function loadStores() {
@@ -259,7 +271,7 @@ function renderGapAlert() {
   // 頂端提醒只在「匯入資料」頁顯示；側欄的數字一直顯示。
   const parts = KINDS.filter(([k]) => gaps.per[k].length).map(([k, n]) => `${n} 缺 ${gaps.per[k].length} 天`);
   const first = gaps.list[gaps.list.length - 1];
-  el.innerHTML = `⚠️ <strong>資料缺漏提醒：</strong>${esc(storeLabel())} ${parts.join('、')}（最早從 ${md(first)} 起）。` +
+  el.innerHTML = `${ic('alert')}<strong>資料缺漏提醒：</strong>${esc(storeLabel())} ${parts.join('、')}（最早從 ${md(first)} 起）。` +
     (me.is_admin ? '<a href="#import" data-gap-link>查看缺漏清單 →</a>' : '<span>請通知管理員匯入。</span>');
   el.hidden = page() !== 'import' || !me.is_admin;
   badge.textContent = gaps.list.length; badge.hidden = !me.is_admin;
@@ -289,12 +301,17 @@ async function route() {
   try { await PAGES[p](params(), () => token === routeToken); }
   catch (e) { if (token === routeToken) $('view').innerHTML = `<p class="empty status error">讀取失敗：${esc(e.message)}</p>`; }
 }
-function head(crumb, title, subtitle) { $('crumb').textContent = '資料中心 / ' + crumb; $('title').textContent = title; $('subtitle').innerHTML = subtitle; }
-function rangeTools(from, to, single = false) {
-  $('dateTools').innerHTML = single ? `<input type="date" id="dFrom" value="${from}">`
-    : `<input type="date" id="dFrom" value="${from}"><span class="to">至</span><input type="date" id="dTo" value="${to}">`;
+function head(crumb, title, subtitle) { $('crumb').textContent = '資料中心 / ' + crumb; $('title').textContent = title; $('mTitle').textContent = title; $('subtitle').innerHTML = subtitle; }
+// 日期：快速選（最新一天／近 7 天／本月，以資料最新一天為準）＋自訂起訖。
+function rangeTools(from, to, single = false, last = '') {
+  const presets = last && !single ? [['最新一天', last, last], ['近 7 天', addDays(last, -6), last], ['本月', monthStart(last), last]] : [];
+  const on = presets.findIndex(([, f, t]) => f === from && t === to);
+  $('dateTools').innerHTML = (presets.length ? `<span class="seg" role="group" aria-label="快速選日期">${presets.map(([n, f, t], i) => `<button type="button" class="${i === on ? 'on' : ''}" data-f="${f}" data-t="${t}" aria-pressed="${i === on}">${n}</button>`).join('')}</span>` : '')
+    + `<span class="dates">${single ? `<input type="date" id="dFrom" value="${from}" aria-label="日期">`
+    : `<input type="date" id="dFrom" value="${from}" aria-label="開始日期"><span class="to">至</span><input type="date" id="dTo" value="${to}" aria-label="結束日期">`}</span>`;
   const go = () => { const f = $('dFrom').value, t = single ? f : $('dTo').value; if (!f || !t) return; patch(single ? { date: f } : { from: f <= t ? f : t, to: f <= t ? t : f }, false); };
   $('dFrom').addEventListener('change', go); $('dTo')?.addEventListener('change', go);
+  $('dateTools').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => patch({ from: b.dataset.f, to: b.dataset.t }, false)));
 }
 function empty(kind) {
   $('view').innerHTML = `<div class="card empty">${esc(storeLabel())} 還沒有${KIND_NAME[kind]}。${me.is_admin ? '<a href="#import">前往匯入 →</a>' : '請管理員匯入資料。'}</div>`;
@@ -317,13 +334,13 @@ function axis(labels) { const n = labels.length; if (!n) return ''; const idx = 
 /* ---------- 銷售資料（最終營業額） ---------- */
 const PERIOD_NAME = { Breakfast: '早餐', Lunch: '午餐', Tea: '下午茶', Dinner: '晚餐', 'Late Dinner': '宵夜' };
 const tidy = s => String(s).replace(/^\d+-/, '');
-const COLORS = ['#a32128', '#e08a8f', '#c9a27a', '#6c8f84', '#8a7f7d', '#d9b8b5'];
+const COLORS = ['#c8102e', '#e08a8f', '#c9a27a', '#6c8f84', '#8a7f7d', '#d9b8b5'];
 async function salesPage(p, alive) {
   const last = latest('sales');
   head('銷售資料', '銷售資料', '');
   if (!last) return empty('sales');
   const to = p.to || last, from = p.from || addDays(to, -6);
-  rangeTools(from, to);
+  rangeTools(from, to, false, last);
   const loadFrom = [from, addDays(to, -34), monthStart(to)].sort()[0];
   const s = store();
   const [daily, chan, per] = await Promise.all([
@@ -356,13 +373,13 @@ async function salesPage(p, alive) {
   <div class="card"><div class="sec-head"><div><h2>每日營業額</h2><p class="muted">近 35 天 · 深色為目前選取的日期 · 灰線為去年同星期</p></div></div>
     ${bars(chart.map(r => r.sales || 0), { cls: i => chart[i].biz_date >= from && chart[i].biz_date <= to ? 'we' : '', title: i => `${md(chart[i].biz_date)}（${wd(chart[i].biz_date)}）營業額 ${fmt(chart[i].sales)} · 去年同星期 ${fmt(chart[i].ly_sales)}`, inner: i => chart[i].ly_sales && chart[i].sales ? `<s style="bottom:${(chart[i].ly_sales / chart[i].sales * 100).toFixed(2)}%"></s>` : '' })}
     ${axis(chart.map(r => md(r.biz_date)))}
-    <div class="legend"><span><i style="background:#e3a5a8"></i>營業額</span><span><i style="background:#a32128"></i>選取範圍</span><span><i style="background:#8a7f7d;height:2px"></i>去年同星期</span></div></div>
+    <div class="legend"><span><i style="background:#e7c3c9"></i>營業額</span><span><i style="background:#c8102e"></i>選取範圍</span><span><i style="background:#8a7f7d;height:2px"></i>去年同星期</span></div></div>
   <div class="grid2 even">
     <div class="card"><div class="sec-head"><div><h2>依通路</h2><p class="muted">${rangeTxt}</p></div><div class="tools" id="chTools"></div></div>
       <div class="bar" style="height:14px;margin:14px 0 6px">${ch.map((x, i) => `<b style="width:${chTot ? x.sales / chTot * 100 : 0}%;background:${COLORS[i % 6]}"></b>`).join('')}</div>
       <div class="table-wrap" id="chTable"></div></div>
     <div class="card"><h2>依時段</h2><p class="muted">${rangeTxt}</p><div style="margin-top:12px">
-      ${pe.map(x => `<div class="prow"><span>${esc(PERIOD_NAME[tidy(x.name)] || tidy(x.name))}</span><div class="bar"><b style="width:${x.sales / peMax * 100}%;background:#a32128"></b></div><span class="num">${fmt(x.sales)}</span><span class="num dim">${fmt(x.tc)} 單</span></div>`).join('') || '<p class="dim">這段期間沒有時段資料</p>'}
+      ${pe.map(x => `<div class="prow"><span>${esc(PERIOD_NAME[tidy(x.name)] || tidy(x.name))}</span><div class="bar"><b style="width:${x.sales / peMax * 100}%;background:#c8102e"></b></div><span class="num">${fmt(x.sales)}</span><span class="num dim">${fmt(x.tc)} 單</span></div>`).join('') || '<p class="dim">這段期間沒有時段資料</p>'}
     </div></div>
   </div>
   <div class="card"><div class="sec-head"><div><h2>每日明細</h2><p class="muted">三份報表依日期合併顯示，新的在上 · 點欄位標題可排序</p></div><div class="tools" id="sdTools"><button class="secondary" id="csvBtn">匯出 CSV</button></div></div>
@@ -404,7 +421,7 @@ async function deliveryPage(p, alive) {
   head('外送訂單', '外送訂單（逐筆）', '');
   if (!last) return empty('delivery');
   const to = p.to || last, from = p.from || monthStart(to);
-  rangeTools(from, to);
+  rangeTools(from, to, false, last);
   const orders = await db.rows('delivery', store(), from, to);
   if (!alive()) return;
   if (!orders.length) { $('view').innerHTML = '<div class="card empty">這段期間沒有外送訂單。</div>'; return; }
@@ -494,7 +511,7 @@ async function d365Page(p, alive) {
   head('D365', '原物料進出存明細', '');
   if (!last) return empty('d365');
   const to = p.to || last, from = p.from || to;
-  rangeTools(from, to);
+  rangeTools(from, to, false, last);
   const raw = await db.rows('d365', store(), from, to);
   if (!alive()) return;
   $('subtitle').innerHTML = `${esc(storeLabel())} · 資料範圍 ${slash(earliest('d365'))} – ${slash(last)}（${coverage.d365.size} 天）`;
@@ -573,7 +590,7 @@ async function posPage(p, alive) {
   head('POS', '點購明細', '');
   if (!last) return empty('pos');
   const to = p.to || p.date || last, from = p.from || p.date || to;
-  rangeTools(from, to);
+  rangeTools(from, to, false, last);
   const days = await db.rows('pos', store(), from, to);
   if (!alive()) return;
   $('subtitle').innerHTML = `${esc(storeLabel())} · 資料範圍 ${slash(earliest('pos'))} – ${slash(last)}（${coverage.pos.size} 天）`;

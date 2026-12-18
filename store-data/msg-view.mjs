@@ -1,7 +1,7 @@
 /* Outlook 郵件（.msg）預覽：像 Outlook 閱讀窗格一樣顯示主旨、寄件者、收件者、副本、時間、附件與內文。
    全部在瀏覽器裡解析，不經過後端。內文放在沙箱 iframe 裡（不執行任何程式），外部圖片與資源一律不載入，
    信裡的內嵌圖片（cid:）換成附件本身。 */
-const PARSER = new URL('../vendor/msgreader/msg.mjs?v=20261215b', import.meta.url).href;
+const PARSER = new URL('../vendor/msgreader/msg.mjs?v=20261218a', import.meta.url).href;
 let parserModule = null;
 export async function parseMsgBytes(bytes) {
   parserModule ||= await import(PARSER);
@@ -72,7 +72,7 @@ export function bodyDocument(msg) {
 export async function openMsgPreview(opts) {
   const dialog = document.createElement('dialog');
   dialog.className = 'mail';
-  dialog.innerHTML = `<div class="mail-bar"><span class="muted">郵件預覽 · ${esc(opts.name)}${opts.location ? ' · 目前在 ' + esc(opts.location) : ''}</span><span class="mail-tools"><button type="button" class="secondary" data-dl hidden>⬇ 下載 .msg</button><button type="button" class="secondary" data-close aria-label="關閉">✕</button></span></div><div class="mail-main"><p class="empty">讀取郵件中…</p></div>`;
+  dialog.innerHTML = `<div class="mail-bar"><span class="muted">郵件預覽 · ${esc(opts.name)}${opts.location ? ' · 目前在 ' + esc(opts.location) : ''}</span><span class="mail-tools"><button type="button" class="secondary" data-dl hidden>下載 .msg</button><button type="button" class="secondary" data-close aria-label="關閉">✕</button></span></div><div class="mail-main"><p class="empty">讀取郵件中…</p></div>`;
   document.body.append(dialog);
   const close = () => { dialog.close(); dialog.remove(); };
   dialog.querySelector('[data-close]').onclick = close;
@@ -87,13 +87,13 @@ export async function openMsgPreview(opts) {
   const body = bodyDocument(msg);
   const atts = msg.attachments.filter(a => !a.inline && !a.hidden);
   const initial = (msg.from.name || msg.from.email || '?').trim().slice(0, 1).toUpperCase();
-  main.innerHTML = `${opts.move ? `<div class="movebox"><b>📁 移到資料夾</b><input list="mailFolders" data-folder value="${esc(opts.suggest || '')}" placeholder="例如 郵件/廠商/2026-12" aria-label="目標資料夾"><datalist id="mailFolders">${(opts.folders || []).map(f => `<option value="${esc(f)}">`).join('')}</datalist><button type="button" data-move>移動</button>${opts.createRule ? '<button type="button" class="secondary" data-rule>移動並建立規則…</button>' : ''}<span class="hint2" data-movemsg>可以選現有的資料夾或輸入新的（例如 郵件/廠商/2026-12），不存在會自動建立。「移動並建立規則」會用這封信的寄件者預先填好一條規則，以後同類信件自動分過去。</span></div>` : ''}
+  main.innerHTML = `${opts.move ? `<div class="movebox"><b>移到資料夾</b><input list="mailFolders" data-folder value="${esc(opts.suggest || '')}" placeholder="例如 郵件/廠商/2026-12" aria-label="目標資料夾"><datalist id="mailFolders">${(opts.folders || []).map(f => `<option value="${esc(f)}">`).join('')}</datalist><button type="button" data-move>移動</button>${opts.createRule ? '<button type="button" class="secondary" data-rule>移動並建立規則…</button>' : ''}<span class="hint2" data-movemsg>可以選現有的資料夾或輸入新的（例如 郵件/廠商/2026-12），不存在會自動建立。「移動並建立規則」會用這封信的寄件者預先填好一條規則，以後同類信件自動分過去。</span></div>` : ''}
     <h1 class="mail-subj">${esc(msg.subject || '（沒有主旨）')}</h1>
     <div class="mail-head"><div class="mail-av">${esc(initial)}</div><div class="mail-who"><div><b>${person(msg.from) || '（未知寄件者）'}</b></div>
       ${msg.to.length ? `<div class="muted">收件者：${people(msg.to)}</div>` : ''}${msg.cc.length ? `<div class="muted">副本：${people(msg.cc)}</div>` : ''}${msg.bcc.length ? `<div class="muted">密件副本：${people(msg.bcc)}</div>` : ''}</div>
       <div class="muted mail-date">${esc(when(msg.date))}</div></div>
     ${atts.length ? `<div class="mail-att">${atts.map(a => { const [t, c] = icon(a.name); return `<div class="att"><span class="ico ${c}">${esc(t)}</span><div><b>${esc(a.name)}</b><small>${size(a.size)}${a.isMsg ? ' · 內含郵件，可再預覽' : ''}</small></div><span class="att-links">${a.isMsg ? `<a href="#" data-open="${a.index}">預覽</a> ` : ''}<a href="#" data-att="${a.index}">下載</a></span></div>`; }).join('')}</div>` : ''}
-    ${body.blocked ? `<p class="mail-blocked">🛡 為了安全，已封鎖 ${body.blocked} 個外部圖片或資源（和 Outlook 預設一樣）。</p>` : ''}
+    ${body.blocked ? `<p class="mail-blocked">為了安全，已封鎖 ${body.blocked} 個外部圖片或資源（和 Outlook 預設一樣）。</p>` : ''}
     <iframe class="mail-body" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="郵件內文"></iframe>`;
   const frame = main.querySelector('iframe');
   const fit = () => { try { frame.style.height = Math.max(120, frame.contentDocument.documentElement.scrollHeight + 8) + 'px'; } catch {} };

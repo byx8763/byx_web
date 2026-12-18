@@ -51,3 +51,9 @@ Azure Function App 設定：
 輸入當前年齡，之後每年 1 月 1 日自動加一。勞工體檢以目前年齡套用：未滿 40 歲 5 年、40 至 64 歲 3 年、65 歲以上 1 年；年齡跨越門檻時會重新計算。供膳體檢為 1 年。距到期日 30 天內或已逾期顯示提醒；同一員工同時有逾期及即將到期，以逾期計數。閏日往後加年時使用該年 2 月最後一天。
 
 年齡依曆年變動，並非依生日計算的實際足歲，與使用者指定規則一致。到期日為管理上的推估，不代表法律判定。
+
+## Master UI（試用中）
+
+`@master/ui` 以固定版本記在 `package.json`（目前 2.4.0），走預先編譯的路線：`npm install` 後執行 `npm run vendor:master-ui`，把 `standalone.css` 和 `base.css` 複製到 `vendor/master-ui/`，GitHub Pages 直接讀這份，不需要建置步驟。升級時改版本號、重跑這兩個指令，並逐頁檢查外觀。
+
+目前還沒有任何頁面載入它：Master UI 的 `.card`、`.badge`、`.chip`、`.nav`、`.alert`、`.tabs`、`.switch` 等 class 跟現有樣式同名，直接載入會讓側欄和卡片跑版。要套用時須整頁改寫成 Master UI 的標記，或先把現有 class 改名。

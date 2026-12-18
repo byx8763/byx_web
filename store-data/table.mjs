@@ -36,11 +36,11 @@ export function dataTable(host, o) {
   let sort = o.sort ? { ...o.sort } : null, rows = [], limit = o.limit || 300;
 
   if (o.toolbar) {
-    o.toolbar.insertAdjacentHTML('beforeend', `<details class="cols"><summary>欄位設定</summary><div class="menu"><p class="muted small">勾選要顯示的欄位；用 ▲▼ 或拖曳項目調整順序。拖曳欄位標題右側邊線可調整寬度，雙擊邊線恢復。</p><div class="col-list"></div><div class="row-buttons"><button type="button" class="secondary" data-all>全部顯示</button><button type="button" class="secondary" data-reset>重設寬度與順序</button></div></div></details>`);
+    o.toolbar.insertAdjacentHTML('beforeend', `<details class="cols"><summary class="btn btn-sm"><svg class="icon" aria-hidden="true"><use href="#i-columns"/></svg>欄位設定</summary><div class="colmenu"><p class="muted small">勾選要顯示的欄位；用 ▲▼ 或拖曳項目調整順序。拖曳欄位標題右側邊線可調整寬度，雙擊邊線恢復。</p><div class="col-list"></div><div class="row-buttons"><button type="button" class="btn btn-sm" data-all>全部顯示</button><button type="button" class="btn btn-sm" data-reset>重設寬度與順序</button></div></div></details>`);
     const menu = o.toolbar.lastElementChild, list = menu.querySelector('.col-list');
     const drawList = () => {
       const ids = order();
-      list.innerHTML = ids.map((id, i) => { const c = byId.get(id); return `<div class="col-item" draggable="true" data-id="${id}"><label title="${c.fixed ? '這欄一律顯示' : ''}"><input type="checkbox" data-toggle="${id}" ${c.fixed ? 'checked disabled' : prefs.hidden.includes(id) ? '' : 'checked'}>${esc(c.title)}</label><span><button type="button" class="linkish" data-up="${id}" ${i === 0 ? 'disabled' : ''}>▲</button> <button type="button" class="linkish" data-down="${id}" ${i === ids.length - 1 ? 'disabled' : ''}>▼</button></span></div>`; }).join('');
+      list.innerHTML = ids.map((id, i) => { const c = byId.get(id); return `<div class="col-item" draggable="true" data-id="${id}"><label class="check" title="${c.fixed ? '這欄一律顯示' : ''}"><input type="checkbox" class="checkbox" data-toggle="${id}" ${c.fixed ? 'checked disabled' : prefs.hidden.includes(id) ? '' : 'checked'}>${esc(c.title)}</label><span><button type="button" class="btn btn-quiet btn-square btn-xs" data-up="${id}" aria-label="往上移" ${i === 0 ? 'disabled' : ''}><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button><button type="button" class="btn btn-quiet btn-square btn-xs" data-down="${id}" aria-label="往下移" ${i === ids.length - 1 ? 'disabled' : ''}><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button></span></div>`; }).join('');
     };
     const move = (id, to) => { const ids = order(); const from = ids.indexOf(id); if (to < 0 || to >= ids.length) return; ids.splice(from, 1); ids.splice(to, 0, id); prefs.order = ids; save(); drawList(); render(); };
     list.addEventListener('change', e => { const id = e.target.dataset.toggle; if (!id) return; prefs.hidden = e.target.checked ? prefs.hidden.filter(x => x !== id) : [...new Set([...prefs.hidden, id])]; save(); render(); });
@@ -70,16 +70,16 @@ export function dataTable(host, o) {
   function render() {
     const cols = visible(), list = sorted();
     const shown = list.slice(0, limit);
-    host.innerHTML = `<table class="dt${cols.length > 6 ? ' many' : ''}"><thead><tr>${cols.map(c => `<th data-col="${c.id}" class="sortable ${c.num ? 'num' : ''} ${prefs.widths[c.id] ? 'sized' : ''}" aria-sort="${sort?.id === c.id && sort.dir ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}" tabindex="0" title="點一下排序"${width(c.id)}>${esc(c.title)}<span class="grip" aria-hidden="true"></span></th>`).join('')}</tr></thead><tbody>
-      ${shown.map(r => `<tr class="${o.rowClass ? o.rowClass(r) : ''}">${cols.map(c => `<td class="${c.num ? 'num' : ''} ${prefs.widths[c.id] ? 'sized' : ''}" data-label="${esc(c.title)}"${width(c.id)}>${c.html(r)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}" class="dim">${esc(o.empty || '沒有資料')}</td></tr>`}
-      ${o.total && rows.length ? `<tr class="total">${cols.map(c => `<td class="${c.num ? 'num' : ''}" data-label="${esc(c.title)}">${o.total[c.id] ?? ''}</td>`).join('')}</tr>` : ''}
-    </tbody></table>${list.length > limit ? `<button type="button" class="secondary more" data-more>再顯示 ${Math.min(o.limit || 300, list.length - limit)} 筆（目前 ${limit} / ${list.length}）</button>` : ''}`;
+    const sortAttr = c => sort?.id === c.id && sort.dir ? ` aria-sort="${sort.dir === 'asc' ? 'ascending' : 'descending'}"` : '';
+    host.innerHTML = `<table class="table dt${cols.length > 6 ? ' many' : ''}"><thead><tr class="table-row">${cols.map(c => `<th scope="col" data-col="${c.id}" class="table-heading table-heading-sortable ${c.num ? 'table-numeric' : ''} ${prefs.widths[c.id] ? 'sized' : ''}"${sortAttr(c)}${width(c.id)}><button type="button" class="table-sort" title="點一下排序">${esc(c.title)}</button><span class="grip" aria-hidden="true"></span></th>`).join('')}</tr></thead><tbody>
+      ${shown.map(r => `<tr class="table-row ${o.rowClass ? o.rowClass(r) : ''}">${cols.map(c => `<td class="table-cell ${c.num ? 'table-numeric' : ''} ${prefs.widths[c.id] ? 'sized' : ''}" data-label="${esc(c.title)}"${width(c.id)}>${c.html(r)}</td>`).join('')}</tr>`).join('') || `<tr class="table-row"><td colspan="${cols.length}" class="table-cell dim">${esc(o.empty || '沒有資料')}</td></tr>`}
+      ${o.total && rows.length ? `<tr class="table-row total">${cols.map(c => `<td class="table-cell ${c.num ? 'table-numeric' : ''}" data-label="${esc(c.title)}">${o.total[c.id] ?? ''}</td>`).join('')}</tr>` : ''}
+    </tbody></table>${list.length > limit ? `<button type="button" class="btn more" data-more>再顯示 ${Math.min(o.limit || 300, list.length - limit)} 筆（目前 ${limit} / ${list.length}）</button>` : ''}`;
     host.querySelector('[data-more]')?.addEventListener('click', () => { limit += o.limit || 300; render(); });
     for (const th of host.querySelectorAll('th[data-col]')) {
       const id = th.dataset.col, grip = th.querySelector('.grip');
       const toggle = () => { const dir = sort?.id !== id || !sort.dir ? 'asc' : sort.dir === 'asc' ? 'desc' : null; sort = { id, dir }; o.onSort?.(dir ? sort : null); render(); };
-      th.addEventListener('click', e => { if (e.target !== grip) toggle(); });
-      th.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      th.querySelector('.table-sort').addEventListener('click', toggle);
       grip.addEventListener('dblclick', e => { e.stopPropagation(); delete prefs.widths[id]; save(); render(); });
       grip.addEventListener('pointerdown', e => {
         e.preventDefault(); e.stopPropagation();

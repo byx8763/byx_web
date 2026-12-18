@@ -1,9 +1,9 @@
 /* 資料中心：OneDrive 檔案（只有管理員）。瀏覽「網站上傳」資料夾，開啟郵件（.msg）、PDF、圖片，
    新增資料夾、把檔案上傳到目前的資料夾、把檔案移到別的資料夾。後端只讓我們碰上傳資料夾底下的東西。 */
-import { size, uploadFile, precheck, isMsg, knownFolders, fileContext } from './onedrive.mjs?v=20261218a';
-import { openMsgPreview } from './msg-view.mjs?v=20261218a';
-import { draftFromMsg, classify } from './msg-rules.mjs?v=20261218a';
-const ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+import { size, uploadFile, precheck, isMsg, knownFolders, fileContext } from './onedrive.mjs?v=20261218b';
+import { openMsgPreview } from './msg-view.mjs?v=20261218b';
+import { draftFromMsg, classify } from './msg-rules.mjs?v=20261218b';
+const ic = n => `<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const safeUrl = u => { try { const url = new URL(u); return url.protocol === 'https:' ? url.href : ''; } catch { return ''; } };
@@ -38,16 +38,16 @@ export function createFilesPage({ call, callRaw, view, head, isAlive, path: rawP
 
   async function load(force = false) {
     head('管理', 'OneDrive 檔案', '瀏覽「網站上傳」資料夾裡的檔案；郵件、PDF、圖片可以直接開啟');
-    if (!cache.has(key) || force) view.innerHTML = '<p class="empty">讀取中…</p>';
+    if (!cache.has(key) || force) view.innerHTML = '<p class="blank">讀取中…</p>';
     info = await call('status');
     if (!isAlive()) return;
-    if (!info.linked) { view.innerHTML = `<div class="card empty">還沒有連結 OneDrive。<a href="#onedrive">前往「上傳到 OneDrive」連結 →</a></div>`; return; }
+    if (!info.linked) { view.innerHTML = `<div class="card blank">還沒有連結 OneDrive。<a href="#onedrive">前往「上傳到 OneDrive」連結 →</a></div>`; return; }
     try { rules = (await call('rules')).rules || []; } catch { rules = []; }
     // 樹狀目錄要用到的上層資料夾，沒讀過的一起讀。
     const need = [...path.map((_, i) => path.slice(0, i).join('/')), key].filter(k => force ? k === key || !cache.has(k) : !cache.has(k));
     for (const k of need) {
       try { cache.set(k, (await call('list?path=' + encodeURIComponent(k))).items || []); }
-      catch (e) { if (k === key) { if (!isAlive()) return; view.innerHTML = `<div class="card"><p class="empty status error">讀取失敗：${esc(e.message)}</p><p class="empty"><a href="#files">回到最上層</a></p></div>`; return; } }
+      catch (e) { if (k === key) { if (!isAlive()) return; view.innerHTML = `<div class="card"><p class="blank status error">讀取失敗：${esc(e.message)}</p><p class="blank"><a href="#files">回到最上層</a></p></div>`; return; } }
     }
     if (!isAlive()) return;
     items = cache.get(key) || [];
@@ -69,7 +69,7 @@ export function createFilesPage({ call, callRaw, view, head, isAlive, path: rawP
   function rows() {
     const q = filter.trim().toLowerCase();
     const list = q ? items.filter(i => i.name.toLowerCase().includes(q)) : items;
-    if (!list.length) return `<tr><td colspan="6" class="empty">${q ? '找不到符合的檔案' : '這個資料夾是空的'}</td></tr>`;
+    if (!list.length) return `<tr><td colspan="6" class="blank">${q ? '找不到符合的檔案' : '這個資料夾是空的'}</td></tr>`;
     return list.map(item => {
       const i = items.indexOf(item), url = safeUrl(item.url), kind = viewKind(item.name);
       if (item.isFolder) return `<tr class="folder"><td></td><td><a href="#" class="fname" data-go="${esc(key ? key + '/' + item.name : item.name)}">${icon(item)}<b>${esc(item.name)}</b></a></td><td>${item.count == null ? '—' : item.count + ' 個項目'}</td><td>${when(item.modified)}</td><td></td><td></td></tr>`;
@@ -84,13 +84,13 @@ export function createFilesPage({ call, callRaw, view, head, isAlive, path: rawP
       <nav class="ftree" aria-label="資料夾"><p class="muted">資料夾</p><a href="#" data-go="" class="${key ? '' : 'on'}">${ic('cloud')}網站上傳</a>${tree('', 1)}</nav>
       <div class="fmain"><div class="fcrumb">${crumbs()}</div>
         <div class="ftools"><input type="search" id="fFilter" placeholder="搜尋這個資料夾的檔名" value="${esc(filter)}" aria-label="搜尋">
-          <button type="button" class="secondary" id="fMkdir">＋ 新增資料夾</button>
-          <label class="button secondary">${ic('upload')}${key ? '上傳到這裡' : '上傳（自動分類）'}<input type="file" multiple id="fUpload" hidden></label>
-          <button type="button" class="secondary" id="fRefresh">${ic('refresh')}重新整理</button></div>
-        <form class="fnew" id="fNew" hidden><span>新資料夾：</span><input id="fNewName" maxlength="100" placeholder="資料夾名稱" aria-label="新資料夾名稱"><button type="submit">建立</button><button type="button" class="secondary" id="fNewCancel">取消</button></form>
+          <button type="button" class="btn" id="fMkdir">＋ 新增資料夾</button>
+          <label class="btn">${ic('upload')}${key ? '上傳到這裡' : '上傳（自動分類）'}<input type="file" multiple id="fUpload" hidden></label>
+          <button type="button" class="btn" id="fRefresh">${ic('refresh')}重新整理</button></div>
+        <form class="fnew" id="fNew" hidden><span>新資料夾：</span><input id="fNewName" maxlength="100" placeholder="資料夾名稱" aria-label="新資料夾名稱"><button type="submit" class="btn btn-primary btn-sm">建立</button><button type="button" class="btn" id="fNewCancel">取消</button></form>
         <p id="fStatus" class="status ${statusError ? 'error' : ''}" role="status">${esc(status)}</p>
         ${uploads.length ? `<div class="fup">${uploads.map(u => `<div>${esc(u.name)} <span class="${u.error ? 'status error' : 'muted'}">${esc(u.text)}</span></div>`).join('')}</div>` : ''}
-        <div class="fmove" id="fMoveBar" ${selected.size ? '' : 'hidden'}><b>已選 ${selected.size} 個檔案</b><input list="fFolders" id="fMoveTo" placeholder="移到哪個資料夾，例如 會計/發票/2026-12" aria-label="目標資料夾"><datalist id="fFolders">${folderChoices().map(f => `<option value="${esc(f)}">`).join('')}</datalist><button type="button" id="fMove">移動</button><button type="button" class="secondary" id="fClear">取消選取</button></div>
+        <div class="fmove" id="fMoveBar" ${selected.size ? '' : 'hidden'}><b>已選 ${selected.size} 個檔案</b><input list="fFolders" id="fMoveTo" placeholder="移到哪個資料夾，例如 會計/發票/2026-12" aria-label="目標資料夾"><datalist id="fFolders">${folderChoices().map(f => `<option value="${esc(f)}">`).join('')}</datalist><button type="button" class="btn btn-primary btn-sm" id="fMove">移動</button><button type="button" class="btn" id="fClear">取消選取</button></div>
         <div class="table-wrap"><table class="flist"><thead><tr><th style="width:28px">${files.length ? `<input type="checkbox" id="fAll" aria-label="全選" ${files.length && files.every(f => selected.has(f.id)) ? 'checked' : ''}>` : ''}</th><th>名稱</th><th>大小</th><th>修改時間</th><th></th><th></th></tr></thead><tbody id="fRows">${rows()}</tbody></table></div>
         <p class="muted" style="margin-top:10px">郵件（.msg）、PDF、圖片可以直接在這裡開啟；其他檔案可以下載或在 OneDrive 開啟。勾選檔案可以一起移到別的資料夾。${rules.length ? '' : ' 上傳時想自動分類，可以到 <a href="#" id="fRules">分類規則</a> 設定。'}</p>
       </div></div></div>`;
@@ -185,7 +185,7 @@ export function createFilesPage({ call, callRaw, view, head, isAlive, path: rawP
     const dialog = document.createElement('dialog');
     dialog.className = 'mail fview';
     const url = safeUrl(item.url);
-    dialog.innerHTML = `<div class="mail-bar"><span class="muted">${esc(item.name)} · ${size(item.size)}</span><div class="mail-tools"><button type="button" class="secondary" data-dl>下載</button>${url ? `<a class="button secondary" href="${esc(url)}" target="_blank" rel="noopener">在 OneDrive 開啟</a>` : ''}<button type="button" class="secondary" data-close aria-label="關閉">✕</button></div></div><div class="fview-body"><p class="empty">讀取中…</p></div>`;
+    dialog.innerHTML = `<div class="mail-bar"><span class="muted">${esc(item.name)} · ${size(item.size)}</span><div class="mail-tools"><button type="button" class="btn" data-dl>下載</button>${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">在 OneDrive 開啟</a>` : ''}<button type="button" class="btn" data-close aria-label="關閉">✕</button></div></div><div class="fview-body"><p class="blank">讀取中…</p></div>`;
     document.body.append(dialog);
     let blobUrl = '';
     const close = () => { dialog.close(); dialog.remove(); if (blobUrl) URL.revokeObjectURL(blobUrl); };
@@ -201,11 +201,11 @@ export function createFilesPage({ call, callRaw, view, head, isAlive, path: rawP
       if (kind === 'pdf') {
         body.innerHTML = `<iframe class="fview-pdf" title="${esc(item.name)}" src="${blobUrl}"></iframe>`;
         // 手機瀏覽器內嵌 PDF 常常只顯示第一頁，提供新分頁開啟。
-        const tab = document.createElement('a'); tab.className = 'button secondary'; tab.href = blobUrl; tab.target = '_blank'; tab.rel = 'noopener'; tab.textContent = '在新分頁開啟';
+        const tab = document.createElement('a'); tab.className = 'btn'; tab.href = blobUrl; tab.target = '_blank'; tab.rel = 'noopener'; tab.textContent = '在新分頁開啟';
         dialog.querySelector('.mail-tools').prepend(tab);
       }
       else body.innerHTML = `<img class="fview-img" alt="${esc(item.name)}" src="${blobUrl}">`;
-    }).catch(e => { body.innerHTML = `<p class="empty status error">無法開啟：${esc(e.message)}</p>`; });
+    }).catch(e => { body.innerHTML = `<p class="blank status error">無法開啟：${esc(e.message)}</p>`; });
   }
   async function upload(files) {
     const target = key; // 最上層時不指定資料夾，照分類規則／類型月份

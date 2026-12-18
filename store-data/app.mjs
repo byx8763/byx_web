@@ -2,13 +2,16 @@
    兩種登入都沿用管理平台的登入（同一個網域）：
    - Supabase：共用 localStorage 的 health_public_key 與工作階段，直接查 Supabase（RLS 保護）。
    - Azure（公司登入）：共用管理平台的 MSAL 登入（同一分頁的 sessionStorage），經由 Azure 後端的 store-data API 讀寫。 */
-import { readSheet } from './sheets.mjs?v=20261218a';
-import { parseAny, dateRange } from './parsers.mjs?v=20261218a';
-import { dataTable } from './table.mjs?v=20261218a';
-import { createOneDrivePage } from './onedrive.mjs?v=20261218a';
-import { createRulesPage } from './msg-rules-page.mjs?v=20261218a';
-import { createFilesPage } from './files.mjs?v=20261218a';
-const ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+import { readSheet } from './sheets.mjs?v=20261218b';
+import { parseAny, dateRange } from './parsers.mjs?v=20261218b';
+import { dataTable } from './table.mjs?v=20261218b';
+import { createOneDrivePage } from './onedrive.mjs?v=20261218b';
+import { createRulesPage } from './msg-rules-page.mjs?v=20261218b';
+import { createFilesPage } from './files.mjs?v=20261218b';
+const ic = n => `<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+import { chartCore, chartForms } from '../vendor/master-ui/behaviors/chart-core.js?v=2.4.0';
+import { chartCartesian } from '../vendor/master-ui/behaviors/chart-cartesian.js?v=2.4.0';
+chartForms(chartCartesian);
 
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const DEFAULT_STORE = 'TWI214';
@@ -212,11 +215,24 @@ async function enter() {
   route();
 }
 
+/* ---------- 外觀：淺色／深色／跟隨系統 ---------- */
+const darkNow = () => (window.sdTheme?.get() === 'dark') || (window.sdTheme?.get() === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+function drawTheme() {
+  const v = window.sdTheme?.get() || 'system';
+  document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeSet === v)));
+  const dark = darkNow();
+  $('mTheme').innerHTML = ic(dark ? 'sun' : 'moon'); $('mTheme').setAttribute('aria-label', dark ? '切換淺色模式' : '切換深色模式');
+}
+document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => { window.sdTheme?.set(b.dataset.themeSet); drawTheme(); }));
+$('mTheme').addEventListener('click', () => { window.sdTheme?.set(darkNow() ? 'light' : 'dark'); drawTheme(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', drawTheme);
+drawTheme();
+
 /* ---------- 手機版：側欄從左邊滑出 ---------- */
 function setMenu(open) {
   document.body.classList.toggle('menu-open', open);
   $('scrim').hidden = !open; $('menuBtn').setAttribute('aria-expanded', String(open));
-  if (open) $('side').querySelector('a.nav.on, a.nav')?.focus();
+  if (open) $('side').querySelector('a.nav-item[aria-current], a.nav-item')?.focus();
 }
 $('menuBtn').addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
 $('scrim').addEventListener('click', () => setMenu(false));
@@ -271,8 +287,8 @@ function renderGapAlert() {
   // 頂端提醒只在「匯入資料」頁顯示；側欄的數字一直顯示。
   const parts = KINDS.filter(([k]) => gaps.per[k].length).map(([k, n]) => `${n} 缺 ${gaps.per[k].length} 天`);
   const first = gaps.list[gaps.list.length - 1];
-  el.innerHTML = `${ic('alert')}<strong>資料缺漏提醒：</strong>${esc(storeLabel())} ${parts.join('、')}（最早從 ${md(first)} 起）。` +
-    (me.is_admin ? '<a href="#import" data-gap-link>查看缺漏清單 →</a>' : '<span>請通知管理員匯入。</span>');
+  el.innerHTML = `${ic('alert').replace('class="icon"', 'class="icon alert-icon"')}<div class="alert-body"><p class="alert-title">資料缺漏提醒</p><p class="alert-description">${esc(storeLabel())} ${parts.join('、')}（最早從 ${md(first)} 起）。${me.is_admin ? '' : '請通知管理員匯入。'}</p></div>` +
+    (me.is_admin ? '<a class="btn btn-xs" href="#import" data-gap-link>查看缺漏清單</a>' : '');
   el.hidden = page() !== 'import' || !me.is_admin;
   badge.textContent = gaps.list.length; badge.hidden = !me.is_admin;
   el.querySelector('[data-gap-link]')?.addEventListener('click', () => setTimeout(() => $('gap')?.scrollIntoView({ behavior: 'smooth' }), 300));
@@ -294,27 +310,27 @@ async function route() {
   let p = page();
   if (!PAGES[p] || (ADMIN_PAGES.includes(p) && !me.is_admin)) p = 'sales';
   $('store').hidden = ['onedrive', 'files', 'msgrules'].includes(p); // OneDrive 和門店無關
-  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === p));
+  document.querySelectorAll('[data-nav]').forEach(a => a.dataset.nav === p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   renderGapAlert();
   const token = ++routeToken;
-  $('dateTools').innerHTML = ''; $('view').innerHTML = '<p class="empty">讀取中…</p>';
+  $('dateTools').innerHTML = ''; $('view').innerHTML = '<p class="blank">讀取中…</p>';
   try { await PAGES[p](params(), () => token === routeToken); }
-  catch (e) { if (token === routeToken) $('view').innerHTML = `<p class="empty status error">讀取失敗：${esc(e.message)}</p>`; }
+  catch (e) { if (token === routeToken) $('view').innerHTML = `<p class="blank status error">讀取失敗：${esc(e.message)}</p>`; }
 }
-function head(crumb, title, subtitle) { $('crumb').textContent = '資料中心 / ' + crumb; $('title').textContent = title; $('mTitle').textContent = title; $('subtitle').innerHTML = subtitle; }
+function head(crumb, title, subtitle) { $('crumb').textContent = crumb; $('title').textContent = title; $('mTitle').textContent = title; $('subtitle').innerHTML = subtitle; }
 // 日期：快速選（最新一天／近 7 天／本月，以資料最新一天為準）＋自訂起訖。
 function rangeTools(from, to, single = false, last = '') {
   const presets = last && !single ? [['最新一天', last, last], ['近 7 天', addDays(last, -6), last], ['本月', monthStart(last), last]] : [];
   const on = presets.findIndex(([, f, t]) => f === from && t === to);
-  $('dateTools').innerHTML = (presets.length ? `<span class="seg" role="group" aria-label="快速選日期">${presets.map(([n, f, t], i) => `<button type="button" class="${i === on ? 'on' : ''}" data-f="${f}" data-t="${t}" aria-pressed="${i === on}">${n}</button>`).join('')}</span>` : '')
-    + `<span class="dates">${single ? `<input type="date" id="dFrom" value="${from}" aria-label="日期">`
-    : `<input type="date" id="dFrom" value="${from}" aria-label="開始日期"><span class="to">至</span><input type="date" id="dTo" value="${to}" aria-label="結束日期">`}</span>`;
+  $('dateTools').innerHTML = (presets.length ? `<span class="segmented" role="group" aria-label="快速選日期">${presets.map(([n, f, t], i) => `<button type="button" class="segmented-item" data-f="${f}" data-t="${t}" aria-pressed="${i === on}">${n}</button>`).join('')}</span>` : '')
+    + `<span class="dates">${single ? `<input class="input" type="date" id="dFrom" value="${from}" aria-label="日期">`
+    : `<input class="input" type="date" id="dFrom" value="${from}" aria-label="開始日期"><span class="to">至</span><input class="input" type="date" id="dTo" value="${to}" aria-label="結束日期">`}</span>`;
   const go = () => { const f = $('dFrom').value, t = single ? f : $('dTo').value; if (!f || !t) return; patch(single ? { date: f } : { from: f <= t ? f : t, to: f <= t ? t : f }, false); };
   $('dFrom').addEventListener('change', go); $('dTo')?.addEventListener('change', go);
   $('dateTools').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => patch({ from: b.dataset.f, to: b.dataset.t }, false)));
 }
 function empty(kind) {
-  $('view').innerHTML = `<div class="card empty">${esc(storeLabel())} 還沒有${KIND_NAME[kind]}。${me.is_admin ? '<a href="#import">前往匯入 →</a>' : '請管理員匯入資料。'}</div>`;
+  $('view').innerHTML = `<div class="card blank">${esc(storeLabel())} 還沒有${KIND_NAME[kind]}。${me.is_admin ? '<a class="link" href="#import">前往匯入</a>' : '請管理員匯入資料。'}</div>`;
 }
 async function fetchAll(make) {
   const out = [];
@@ -325,11 +341,10 @@ function csv(name, header, rows) {
   const blob = new Blob(['﻿' + [header, ...rows].map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-function bars(values, { title = () => '', cls = () => '', inner = () => '' } = {}) {
-  const mx = Math.max(1, ...values);
-  return `<div class="chart">${values.map((v, i) => `<i class="${cls(i)}" style="height:${(v / mx * 100).toFixed(2)}%" title="${esc(title(i))}">${inner(i, v)}</i>`).join('')}</div>`;
-}
-function axis(labels) { const n = labels.length; if (!n) return ''; const idx = [...new Set([0, Math.round((n - 1) / 4), Math.round((n - 1) / 2), Math.round((n - 1) * 3 / 4), n - 1])]; return `<div class="axis">${idx.map(i => `<span>${esc(labels[i])}</span>`).join('')}</div>`; }
+// 長條圖：Master UI 的圖表（滑過或點一下長條會顯示當天數字，也能用方向鍵逐一切換）。
+const chartBox = (id, height = '13rem') => `<figure class="chart" id="${id}" style="--chart-height:${height}"></figure>`;
+function drawChart(id, cfg) { const el = $(id); if (el) chartCore(el, { locale: 'zh-TW', legendLabel: '圖例', toggle: false, ...cfg }); }
+const PALETTE = ['red', 'pink', 'amber', 'teal', 'stone', 'sky'];
 
 /* ---------- 銷售資料（最終營業額） ---------- */
 const PERIOD_NAME = { Breakfast: '早餐', Lunch: '午餐', Tea: '下午茶', Dinner: '晚餐', 'Late Dinner': '宵夜' };
@@ -364,27 +379,31 @@ async function salesPage(p, alive) {
   const chByDay = {}; for (const r of chan) (chByDay[r.biz_date] ||= {})[r.channel] = r.sales;
   $('view').innerHTML = `
   <div class="summary">
-    <div class="metric"><span>營業額</span><strong>${money(sales)}</strong><small>${rangeTxt}</small></div>
-    <div class="metric"><span>去年同星期</span><strong>${money(ly)}</strong><small>SSSG ${signPct(ly ? sales / ly - 1 : NaN)}</small></div>
-    <div class="metric"><span>來客數 TC</span><strong>${fmt(tc)}</strong><small>張單</small></div>
-    <div class="metric"><span>客單價 TA</span><strong>${tc ? money(sales / tc) : '—'}</strong><small>營業額 ÷ TC</small></div>
-    <div class="metric"><span>${+to.slice(5, 7)} 月累計</span><strong>${money(mSales)}</strong><small>${mtd.length} 天 · 去年同期 ${signPct(mLy ? mSales / mLy - 1 : NaN)}</small></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">營業額</p><div class="stat-row"><p class="stat-value">${money(sales)}</p></div><p class="stat-description">${rangeTxt}</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">去年同星期</p><div class="stat-row"><p class="stat-value">${money(ly)}</p></div><p class="stat-description">SSSG ${signPct(ly ? sales / ly - 1 : NaN)}</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">來客數 TC</p><div class="stat-row"><p class="stat-value">${fmt(tc)}</p></div><p class="stat-description">張單</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">客單價 TA</p><div class="stat-row"><p class="stat-value">${tc ? money(sales / tc) : '—'}</p></div><p class="stat-description">營業額 ÷ TC</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">${+to.slice(5, 7)} 月累計</p><div class="stat-row"><p class="stat-value">${money(mSales)}</p></div><p class="stat-description">${mtd.length} 天 · 去年同期 ${signPct(mLy ? mSales / mLy - 1 : NaN)}</p></div></div>
   </div>
-  <div class="card"><div class="sec-head"><div><h2>每日營業額</h2><p class="muted">近 35 天 · 深色為目前選取的日期 · 灰線為去年同星期</p></div></div>
-    ${bars(chart.map(r => r.sales || 0), { cls: i => chart[i].biz_date >= from && chart[i].biz_date <= to ? 'we' : '', title: i => `${md(chart[i].biz_date)}（${wd(chart[i].biz_date)}）營業額 ${fmt(chart[i].sales)} · 去年同星期 ${fmt(chart[i].ly_sales)}`, inner: i => chart[i].ly_sales && chart[i].sales ? `<s style="bottom:${(chart[i].ly_sales / chart[i].sales * 100).toFixed(2)}%"></s>` : '' })}
-    ${axis(chart.map(r => md(r.biz_date)))}
-    <div class="legend"><span><i style="background:#e7c3c9"></i>營業額</span><span><i style="background:#c8102e"></i>選取範圍</span><span><i style="background:#8a7f7d;height:2px"></i>去年同星期</span></div></div>
+  <div class="card"><div class="sec-head"><div><h2>每日營業額</h2><p class="muted">近 35 天 · 深色為目前選取的日期 · 滑過或點一下長條看當天數字</p></div></div>
+    ${chartBox('salesChart', '15rem')}</div>
   <div class="grid2 even">
     <div class="card"><div class="sec-head"><div><h2>依通路</h2><p class="muted">${rangeTxt}</p></div><div class="tools" id="chTools"></div></div>
       <div class="bar" style="height:14px;margin:14px 0 6px">${ch.map((x, i) => `<b style="width:${chTot ? x.sales / chTot * 100 : 0}%;background:${COLORS[i % 6]}"></b>`).join('')}</div>
       <div class="table-wrap" id="chTable"></div></div>
     <div class="card"><h2>依時段</h2><p class="muted">${rangeTxt}</p><div style="margin-top:12px">
-      ${pe.map(x => `<div class="prow"><span>${esc(PERIOD_NAME[tidy(x.name)] || tidy(x.name))}</span><div class="bar"><b style="width:${x.sales / peMax * 100}%;background:#c8102e"></b></div><span class="num">${fmt(x.sales)}</span><span class="num dim">${fmt(x.tc)} 單</span></div>`).join('') || '<p class="dim">這段期間沒有時段資料</p>'}
+      ${pe.map(x => `<div class="prow"><span>${esc(PERIOD_NAME[tidy(x.name)] || tidy(x.name))}</span><meter class="meter" min="0" max="${peMax}" value="${x.sales}">${fmt(x.sales)}</meter><span class="num">${fmt(x.sales)}</span><span class="num dim">${fmt(x.tc)} 單</span></div>`).join('') || '<p class="dim">這段期間沒有時段資料</p>'}
     </div></div>
   </div>
-  <div class="card"><div class="sec-head"><div><h2>每日明細</h2><p class="muted">三份報表依日期合併顯示，新的在上 · 點欄位標題可排序</p></div><div class="tools" id="sdTools"><button class="secondary" id="csvBtn">匯出 CSV</button></div></div>
+  <div class="card"><div class="sec-head"><div><h2>每日明細</h2><p class="muted">三份報表依日期合併顯示，新的在上 · 點欄位標題可排序</p></div><div class="tools" id="sdTools"><button class="btn btn-sm" id="csvBtn">${ic('download')}匯出 CSV</button></div></div>
     <div class="table-wrap" style="margin-top:12px" id="sdTable"></div></div>`;
   ch.forEach((x, i) => { x.color = COLORS[i % 6]; });
+  const sel = r => r.biz_date >= from && r.biz_date <= to;
+  drawChart('salesChart', { type: 'bar', stacked: true, label: '每日營業額（元）', labels: chart.map(r => `${md(r.biz_date)}（${wd(r.biz_date)}）`),
+    curve: 'linear', format: v => '$' + fmt(v), tickFormat: v => v >= 10000 ? fmt(v / 10000, 1) + ' 萬' : fmt(v),
+    series: [{ name: '營業額', values: chart.map(r => sel(r) ? null : r.sales || 0), category: 'pink' },
+      { name: '選取範圍', values: chart.map(r => sel(r) ? r.sales || 0 : null), category: 'red' },
+      { name: '去年同星期', values: chart.map(r => r.ly_sales || null), type: 'line', category: 'gray' }] });
   const chTc = sum(ch, x => x.tc);
   dataTable($('chTable'), { key: 'sales_channel', toolbar: $('chTools'), empty: '這段期間沒有通路資料', columns: [
     { id: 'name', title: '通路', fixed: true, value: x => x.name, html: x => `<i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${x.color};margin-right:6px"></i>${esc(tidy(x.name))}` },
@@ -415,7 +434,7 @@ const departGap = o => { const a = tsSec(o.store_arrival_at), b = tsSec(o.depart
 const over10 = o => !isThird(o) && departGap(o) > 600;
 const isLate = o => o.late_seconds > 0;
 const isPre = o => { const a = tsSec(o.ordered_at), b = tsSec(o.eta_at); return a !== null && b !== null && b - a > 3600; };
-const yn = v => v === 'Y' || v === 'N' ? `<span class="tag ${v === 'Y' ? '' : 'miss'}">${v}</span>` : '<span class="dim">不適用</span>';
+const yn = v => v === 'Y' || v === 'N' ? `<span class="badge ${v === 'Y' ? 'badge-success' : 'badge-danger'}">${v}</span>` : '<span class="dim">不適用</span>';
 async function deliveryPage(p, alive) {
   const last = latest('delivery');
   head('外送訂單', '外送訂單（逐筆）', '');
@@ -424,7 +443,7 @@ async function deliveryPage(p, alive) {
   rangeTools(from, to, false, last);
   const orders = await db.rows('delivery', store(), from, to);
   if (!alive()) return;
-  if (!orders.length) { $('view').innerHTML = '<div class="card empty">這段期間沒有外送訂單。</div>'; return; }
+  if (!orders.length) { $('view').innerHTML = '<div class="card blank">這段期間沒有外送訂單。</div>'; return; }
   const manual = orders.filter(o => !isThird(o)), late = orders.filter(isLate), flagged = orders.filter(over10);
   const rate = k => { const v = orders.filter(o => o[k] === 'Y' || o[k] === 'N'); return { n: v.length, y: v.filter(o => o[k] === 'Y').length }; };
   const d7 = rate('d7'), d25 = rate('d25');
@@ -439,20 +458,19 @@ async function deliveryPage(p, alive) {
   const avgR = k => { const v = rated.map(o => Number(o[k])).filter(Number.isFinite); return v.length ? (sum(v, x => x) / v.length).toFixed(1) : '—'; };
   $('view').innerHTML = `
   <div class="summary">
-    <div class="metric"><span>訂單數</span><strong>${fmt(orders.length)}</strong><small>手動 ${manual.length} · 第三方 ${orders.length - manual.length}</small></div>
-    <div class="metric"><span>結算金額</span><strong>${money(settle)}</strong><small>平均 ${money(settle / orders.length)} / 單</small></div>
-    <div class="metric"><span>準時率</span><strong>${pctTxt(1 - late.length / orders.length)}</strong><small>遲到 ${late.length} 單${late.length ? ` · 平均晚 ${(sum(late, o => o.late_seconds) / late.length / 60).toFixed(1)} 分` : ''}</small></div>
-    <div class="metric"><span>D7 出餐達成率</span><strong>${pctTxt(d7.n ? d7.y / d7.n : NaN)}</strong><small>${d7.y} / ${d7.n} 單（7 分鐘內出餐）</small></div>
-    <div class="metric"><span>D25 送達達成率</span><strong>${pctTxt(d25.n ? d25.y / d25.n : NaN)}</strong><small>${d25.y} / ${d25.n} 單（25 分鐘內送達）</small></div>
-    <div class="metric ${flagged.length ? 'warn' : ''}"><span>出發 >10 分</span><strong>${flagged.length}</strong><small>非第三方，門市到達到外送出發超過 10 分鐘</small></div>
-    <div class="metric"><span>落單到送達</span><strong>${lead.length ? median(lead).toFixed(0) + ' 分' : '—'}</strong><small>中位數 · 不含預約單</small></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">訂單數</p><div class="stat-row"><p class="stat-value">${fmt(orders.length)}</p></div><p class="stat-description">手動 ${manual.length} · 第三方 ${orders.length - manual.length}</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">結算金額</p><div class="stat-row"><p class="stat-value">${money(settle)}</p></div><p class="stat-description">平均 ${money(settle / orders.length)} / 單</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">準時率</p><div class="stat-row"><p class="stat-value">${pctTxt(1 - late.length / orders.length)}</p></div><p class="stat-description">遲到 ${late.length} 單${late.length ? ` · 平均晚 ${(sum(late, o => o.late_seconds) / late.length / 60).toFixed(1)} 分` : ''}</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">D7 出餐達成率</p><div class="stat-row"><p class="stat-value">${pctTxt(d7.n ? d7.y / d7.n : NaN)}</p></div><p class="stat-description">${d7.y} / ${d7.n} 單（7 分鐘內出餐）</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">D25 送達達成率</p><div class="stat-row"><p class="stat-value">${pctTxt(d25.n ? d25.y / d25.n : NaN)}</p></div><p class="stat-description">${d25.y} / ${d25.n} 單（25 分鐘內送達）</p></div></div>
+    <div class="card stat-card ${flagged.length ? 'warn' : ''}"><div class="stat"><p class="stat-label">出發 >10 分</p><div class="stat-row"><p class="stat-value">${flagged.length}</p></div><p class="stat-description">非第三方，門市到達到外送出發超過 10 分鐘</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">落單到送達</p><div class="stat-row"><p class="stat-value">${lead.length ? median(lead).toFixed(0) + ' 分' : '—'}</p></div><p class="stat-description">中位數 · 不含預約單</p></div></div>
   </div>
   <div class="grid2">
-    <div class="card"><h2>每日訂單與遲到</h2><p class="muted">深色為遲到的單</p>
-      ${bars(days.map(d => byDay[d]?.n || 0), { title: i => `${md(days[i])} ${byDay[days[i]]?.n || 0} 單 · 遲到 ${byDay[days[i]]?.late || 0}`, inner: i => byDay[days[i]] ? `<b style="height:${byDay[days[i]].late / byDay[days[i]].n * 100}%"></b>` : '' })}
-      ${axis(days.map(md))}</div>
+    <div class="card"><h2>每日訂單與遲到</h2><p class="muted">滑過或點一下長條看當天數字</p>
+      ${chartBox('dChart')}</div>
     <div class="card"><h2>落單時段</h2><p class="muted">每小時訂單數</p>
-      ${bars(hs, { title: i => `${h0 + i} 點 ${hs[i]} 單` })}${axis(hs.map((_, i) => `${h0 + i} 點`))}
+      ${chartBox('hChart')}
       <div class="dlist" style="margin-top:10px">
         <div><span>付款方式</span><span>${Object.entries(pay).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</span></div>
         <div><span>外送員留店時間平均（非第三方）</span><span>${waits.length ? (sum(waits, x => x) / waits.length / 60).toFixed(1) + ' 分' : '—'}</span></div>
@@ -460,13 +478,16 @@ async function deliveryPage(p, alive) {
       </div></div>
   </div>
   <div class="card"><div class="sec-head"><div><h2>訂單明細</h2><p class="muted" id="oCount"></p></div>
-    <div class="tabs" id="oTabs">${[['all', '全部', orders.length], ['late', '遲到', late.length], ['over10', '出發 >10 分', flagged.length], ['third', '第三方', orders.length - manual.length], ['pre', '預約單', orders.filter(isPre).length]].map(([k, n, c]) => `<button type="button" data-tab="${k}">${n}（${c}）</button>`).join('')}</div></div>
-    <div class="filters"><input type="search" id="oQ" placeholder="搜尋店內訂單編號，例如 000-6443">
-      <select id="oPay"><option value="">全部付款方式</option>${Object.keys(pay).map(k => `<option>${esc(k)}</option>`).join('')}</select>
-      <select id="oDis"><option value="">全部派單方式</option>${[...new Set(orders.map(o => o.dispatch_type).filter(Boolean))].map(k => `<option>${esc(k)}</option>`).join('')}</select>
-      <span class="tools" id="oTools"><button class="secondary" id="csvBtn">匯出 CSV</button></span></div>
+    <div class="segmented" role="group" aria-label="訂單分類" id="oTabs">${[['all', '全部', orders.length], ['late', '遲到', late.length], ['over10', '出發 >10 分', flagged.length], ['third', '第三方', orders.length - manual.length], ['pre', '預約單', orders.filter(isPre).length]].map(([k, n, c]) => `<button type="button" class="segmented-item" data-tab="${k}" aria-pressed="false">${n}（${c}）</button>`).join('')}</div></div>
+    <div class="filters"><input class="input" type="search" id="oQ" placeholder="搜尋店內訂單編號，例如 000-6443">
+      <select class="select" id="oPay"><option value="">全部付款方式</option>${Object.keys(pay).map(k => `<option>${esc(k)}</option>`).join('')}</select>
+      <select class="select" id="oDis"><option value="">全部派單方式</option>${[...new Set(orders.map(o => o.dispatch_type).filter(Boolean))].map(k => `<option>${esc(k)}</option>`).join('')}</select>
+      <span class="tools" id="oTools"><button class="btn btn-sm" id="csvBtn">${ic('download')}匯出 CSV</button></span></div>
     <div class="table-wrap" id="oTable"></div>
     <p class="muted" style="margin-top:8px">表格可左右捲動 · 時間顯示到分，游標停在上面可看秒數 · 標示 ⚠ 的列是非第三方訂單、門市到達到外送出發超過 10 分鐘</p></div>`;
+  drawChart('dChart', { type: 'bar', stacked: true, label: '每日訂單數', labels: days.map(d => `${md(d)}（${wd(d)}）`), format: v => fmt(v) + ' 單',
+    series: [{ name: '準時', values: days.map(d => (byDay[d]?.n || 0) - (byDay[d]?.late || 0)), category: 'pink' }, { name: '遲到', values: days.map(d => byDay[d]?.late || 0), category: 'red' }] });
+  drawChart('hChart', { type: 'bar', label: '每小時訂單數', labels: hs.map((_, i) => `${h0 + i} 點`), format: v => fmt(v) + ' 單', series: [{ name: '訂單數', values: hs, category: 'red' }] });
   const tabTest = { all: () => true, late: isLate, over10, third: isThird, pre: isPre };
   $('oQ').value = p.q || ''; $('oPay').value = p.pay || ''; $('oDis').value = p.dis || '';
   const ts = (o, k) => o[k] || null;
@@ -474,10 +495,10 @@ async function deliveryPage(p, alive) {
     { id: 'store', title: '店號', value: o => o.store_code, html: o => esc(o.store_code) },
     { id: 'date', title: '日期', value: o => o.biz_date, html: o => slash(o.biz_date) },
     { id: 'no', title: '店內訂單編號', fixed: true, value: o => o.store_order_no, html: o => `<strong>${esc(o.store_order_no)}</strong>` },
-    { id: 'dispatch', title: '派單', value: o => o.dispatch_type, html: o => isThird(o) ? '<span class="tag cat">第三方</span>' : esc(o.dispatch_type || '') },
+    { id: 'dispatch', title: '派單', value: o => o.dispatch_type, html: o => isThird(o) ? '<span class="badge">第三方</span>' : esc(o.dispatch_type || '') },
     ...TIME_COLS.map(([k, n]) => ({ id: k, title: n, value: o => ts(o, k), html: o => `<span title="${esc(o[k] || '')}">${hhmm(o[k]) || '<span class="dim">—</span>'}</span>` })),
-    { id: 'wait', title: '外送員留店時間', value: o => o.rider_wait_seconds ?? (over10(o) ? departGap(o) : null), html: o => over10(o) ? `<span class="tag warnt">⚠ ${dur(o.rider_wait_seconds ?? departGap(o))}</span>` : dur(o.rider_wait_seconds) },
-    { id: 'late', title: '遲到', value: o => isLate(o) ? o.late_seconds : null, html: o => isLate(o) ? `<span class="tag miss">${dur(o.late_seconds)}</span>` : '' },
+    { id: 'wait', title: '外送員留店時間', value: o => o.rider_wait_seconds ?? (over10(o) ? departGap(o) : null), html: o => over10(o) ? `<span class="badge badge-warning">⚠ ${dur(o.rider_wait_seconds ?? departGap(o))}</span>` : dur(o.rider_wait_seconds) },
+    { id: 'late', title: '遲到', value: o => isLate(o) ? o.late_seconds : null, html: o => isLate(o) ? `<span class="badge badge-danger">${dur(o.late_seconds)}</span>` : '' },
     { id: 'payment', title: '付款', value: o => o.payment, html: o => esc(o.payment || '') },
     { id: 'settle', title: '結算金額', num: 1, value: o => o.settle_amount, html: o => fmt(o.settle_amount) },
     { id: 'distance', title: '距離 km', num: 1, value: o => o.distance_km, html: o => o.distance_km ?? '' },
@@ -488,7 +509,7 @@ async function deliveryPage(p, alive) {
   const filtered = () => { const q = params(); const t = tabTest[q.tab] ? q.tab : 'all'; const s = (q.q || '').trim(); return orders.filter(o => tabTest[t](o) && (!s || o.store_order_no.includes(s) || o.reg_order_id.includes(s)) && (!q.pay || (o.payment || '未填') === q.pay) && (!q.dis || o.dispatch_type === q.dis)); };
   const draw = () => {
     const q = params(), rows = filtered(), t = tabTest[q.tab] ? q.tab : 'all';
-    document.querySelectorAll('#oTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    document.querySelectorAll('#oTabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === t)));
     $('oCount').textContent = `${slash(from)} – ${slash(to)} · 共 ${rows.length} 筆`;
     table.setRows(rows);
   };
@@ -516,7 +537,7 @@ async function d365Page(p, alive) {
   if (!alive()) return;
   $('subtitle').innerHTML = `${esc(storeLabel())} · 資料範圍 ${slash(earliest('d365'))} – ${slash(last)}（${coverage.d365.size} 天）`;
   const days = new Set(raw.map(r => r.biz_date));
-  if (!raw.length) { $('view').innerHTML = '<div class="card empty">這段期間沒有 D365 資料。</div>'; return; }
+  if (!raw.length) { $('view').innerHTML = '<div class="card blank">這段期間沒有 D365 資料。</div>'; return; }
   const m = new Map();
   for (const r of raw) {
     let a = m.get(r.sku);
@@ -528,14 +549,14 @@ async function d365Page(p, alive) {
   for (const a of items) { for (const k of FLOWS) a[k] = Math.round(a[k] * 1e4) / 1e4; const rate = v => a.usage ? v / a.usage : (v ? null : 0); a.w_pct = rate(a.waste); a.l_pct = rate(a.count_diff); a.wl_pct = rate(a.waste + a.count_diff); }
   $('view').innerHTML = `
   <div class="summary">
-    <div class="metric"><span>品項數</span><strong>${items.length}</strong><small>有異動 ${items.filter(r => !noMove(r)).length} 項 · ${days.size} 天</small></div>
-    <div class="metric"><span>本期進貨品項</span><strong>${items.filter(r => r.received).length}</strong><small>退貨 ${items.filter(r => r.returned).length} 項・調撥 ${items.filter(r => r.transfer_in || r.transfer_out).length} 項</small></div>
-    <div class="metric warn"><span>損耗品項</span><strong>${items.filter(r => r.loss_total).length}</strong><small>損耗＋盤盈虧＋其他不為 0</small></div>
-    <div class="metric ${items.some(r => r.closing < 0) ? 'warn' : ''}"><span>期末結存為負</span><strong>${items.filter(r => r.closing < 0).length}</strong><small>為 0：${items.filter(r => !r.closing).length} 項</small></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">品項數</p><div class="stat-row"><p class="stat-value">${items.length}</p></div><p class="stat-description">有異動 ${items.filter(r => !noMove(r)).length} 項 · ${days.size} 天</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">本期進貨品項</p><div class="stat-row"><p class="stat-value">${items.filter(r => r.received).length}</p></div><p class="stat-description">退貨 ${items.filter(r => r.returned).length} 項・調撥 ${items.filter(r => r.transfer_in || r.transfer_out).length} 項</p></div></div>
+    <div class="card stat-card warn"><div class="stat"><p class="stat-label">損耗品項</p><div class="stat-row"><p class="stat-value">${items.filter(r => r.loss_total).length}</p></div><p class="stat-description">損耗＋盤盈虧＋其他不為 0</p></div></div>
+    <div class="card stat-card ${items.some(r => r.closing < 0) ? 'warn' : ''}"><div class="stat"><p class="stat-label">期末結存為負</p><div class="stat-row"><p class="stat-value">${items.filter(r => r.closing < 0).length}</p></div><p class="stat-description">為 0：${items.filter(r => !r.closing).length} 項</p></div></div>
   </div>
   <div class="card"><div class="sec-head"><div><h2>品項明細</h2><p class="muted">${from === to ? md(to) : `${md(from)} – ${md(to)}：期初取第一天、期末取最後一天，其餘加總`} · 可點欄位排序 · 篩選條件會保留在網址，可直接分享</p></div></div>
-    <div class="filters"><input type="search" id="fQ" placeholder="搜尋貨號或品名，例如 RM-001 或 撻皮" autocomplete="off"><button class="secondary" id="fClear">清除篩選</button><span class="tools" id="dTools"><button class="secondary" id="csvBtn">匯出 CSV</button></span></div>
-    <div class="chips" id="fMoves"><span class="chl">異動類型</span>${MOVES.map(([k, n]) => `<button type="button" class="chip" data-move="${k}">${n}</button>`).join('')}</div>
+    <div class="filters"><input class="input" type="search" id="fQ" placeholder="搜尋貨號或品名，例如 RM-001 或 撻皮" autocomplete="off"><button class="btn btn-sm" id="fClear">清除篩選</button><span class="tools" id="dTools"><button class="btn btn-sm" id="csvBtn">${ic('download')}匯出 CSV</button></span></div>
+    <div class="chips" id="fMoves"><span class="chl">異動類型</span>${MOVES.map(([k, n]) => `<button type="button" class="chip" data-move="${k}" aria-pressed="false">${n}</button>`).join('')}</div>
     <div class="chips" id="fApplied"></div>
     <div class="table-wrap" id="dTable"></div><p class="muted" id="dCount" style="margin-top:10px"></p></div>`;
   const ids = { q: 'fQ' };
@@ -561,9 +582,9 @@ async function d365Page(p, alive) {
   const LABEL = { q: '搜尋' };
   const draw = () => {
     const { rows, moves } = filtered(), q = params();
-    document.querySelectorAll('#fMoves [data-move]').forEach(b => b.classList.toggle('on', moves.includes(b.dataset.move)));
-    const applied = Object.keys(LABEL).filter(k => q[k]).map(k => `<button type="button" class="applied" data-drop="${k}">${LABEL[k]}：${esc(q[k])} ✕</button>`)
-      .concat(moves.map(mv => `<button type="button" class="applied" data-dropmove="${mv}">${MOVES.find(x => x[0] === mv)?.[1]} ✕</button>`));
+    document.querySelectorAll('#fMoves [data-move]').forEach(b => b.setAttribute('aria-pressed', String(moves.includes(b.dataset.move))));
+    const applied = Object.keys(LABEL).filter(k => q[k]).map(k => `<button type="button" class="chip applied" data-drop="${k}">${LABEL[k]}：${esc(q[k])} ✕</button>`)
+      .concat(moves.map(mv => `<button type="button" class="chip applied" data-dropmove="${mv}">${MOVES.find(x => x[0] === mv)?.[1]} ✕</button>`));
     $('fApplied').innerHTML = applied.length ? '<span class="chl">已套用</span>' + applied.join('') : '';
     $('fApplied').hidden = !applied.length;
     table.setRows(rows);
@@ -594,7 +615,7 @@ async function posPage(p, alive) {
   const days = await db.rows('pos', store(), from, to);
   if (!alive()) return;
   $('subtitle').innerHTML = `${esc(storeLabel())} · 資料範圍 ${slash(earliest('pos'))} – ${slash(last)}（${coverage.pos.size} 天）`;
-  if (!days.length) { $('view').innerHTML = `<div class="card empty">${from === to ? slash(from) : `${slash(from)} – ${slash(to)}`} 沒有 POS 資料。</div>`; return; }
+  if (!days.length) { $('view').innerHTML = `<div class="card blank">${from === to ? slash(from) : `${slash(from)} – ${slash(to)}`} 沒有 POS 資料。</div>`; return; }
   // 多天時：數量、金額、折扣加總；同一個 SKU（含選項）合併成一列。
   const K = ['dq', 'da', 'tq', 'ta', 'lq', 'la', 'mq'];
   const add = (m, key, base, src) => { let x = m.get(key); if (!x) m.set(key, x = { ...base, ...Object.fromEntries(K.map(k => [k, 0])) }); for (const k of K) x[k] += src[k] || 0; return x; };
@@ -613,19 +634,19 @@ async function posPage(p, alive) {
   const groups = (d.groups || []).map(g => g.group).filter(Boolean);
   $('view').innerHTML = `
   <div class="summary">
-    <div class="metric"><span>內用</span><strong>${money(d.dine_amt)}</strong><small>${fmt(d.dine_qty)} 件 · ${pctTxt(chTot ? d.dine_amt / chTot : NaN)}</small></div>
-    <div class="metric"><span>外帶 / 自取</span><strong>${money(d.take_amt)}</strong><small>${fmt(d.take_qty)} 件 · ${pctTxt(chTot ? d.take_amt / chTot : NaN)}</small></div>
-    <div class="metric"><span>外送</span><strong>${money(d.deliv_amt)}</strong><small>${fmt(d.deliv_qty)} 件 · ${pctTxt(chTot ? d.deliv_amt / chTot : NaN)}</small></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">內用</p><div class="stat-row"><p class="stat-value">${money(d.dine_amt)}</p></div><p class="stat-description">${fmt(d.dine_qty)} 件 · ${pctTxt(chTot ? d.dine_amt / chTot : NaN)}</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">外帶 / 自取</p><div class="stat-row"><p class="stat-value">${money(d.take_amt)}</p></div><p class="stat-description">${fmt(d.take_qty)} 件 · ${pctTxt(chTot ? d.take_amt / chTot : NaN)}</p></div></div>
+    <div class="card stat-card"><div class="stat"><p class="stat-label">外送</p><div class="stat-row"><p class="stat-value">${money(d.deliv_amt)}</p></div><p class="stat-description">${fmt(d.deliv_qty)} 件 · ${pctTxt(chTot ? d.deliv_amt / chTot : NaN)}</p></div></div>
   </div>
     <div class="card"><h2>折扣明細</h2><p class="muted">${rangeTxt} · 合計 ${money(sum(disc, x => x.amount))}</p><div class="dlist" style="margin-top:8px">
       ${disc.map(x => `<div><span>${esc(x.name)}</span><span class="neg">${fmt(x.amount)}</span></div>`).join('') || '<p class="dim">沒有折扣</p>'}</div></div>
-  <div class="card"><div class="sec-head"><div><h2>商品明細</h2><p class="muted">${rangeTxt} · 共 ${d.items.length} 個 SKU${hiddenNote(new Set(d.items.filter(it => ignored.pos.has(it.sku)).map(it => it.sku)).size)}</p></div><div class="tabs" id="pTabs"><button type="button" data-tab="">商品</button><button type="button" data-tab="group">品類小計</button></div></div>
-    <div class="filters"><input type="search" id="pQ" placeholder="搜尋 SKU 或商品名稱"><select id="pGroup"><option value="">全部品類</option>${groups.map(g => `<option>${esc(g)}</option>`).join('')}</select><span class="tools"><span id="pToolsI"></span><span id="pToolsG"></span><button class="secondary" id="csvBtn">匯出 CSV</button></span></div>
+  <div class="card"><div class="sec-head"><div><h2>商品明細</h2><p class="muted">${rangeTxt} · 共 ${d.items.length} 個 SKU${hiddenNote(new Set(d.items.filter(it => ignored.pos.has(it.sku)).map(it => it.sku)).size)}</p></div><div class="segmented" role="group" aria-label="檢視方式" id="pTabs"><button type="button" class="segmented-item" data-tab="" aria-pressed="false">商品</button><button type="button" class="segmented-item" data-tab="group" aria-pressed="false">品類小計</button></div></div>
+    <div class="filters"><input class="input" type="search" id="pQ" placeholder="搜尋 SKU 或商品名稱"><select class="select" id="pGroup"><option value="">全部品類</option>${groups.map(g => `<option>${esc(g)}</option>`).join('')}</select><span class="tools"><span id="pToolsI"></span><span id="pToolsG"></span><button class="btn btn-sm" id="csvBtn">${ic('download')}匯出 CSV</button></span></div>
     <div class="table-wrap" id="pTable"></div><div class="table-wrap" id="pGTable"></div></div>`;
   const COLS = [['dq', '內用 數量'], ['da', '內用 金額'], ['tq', '外帶 數量'], ['ta', '外帶 金額'], ['lq', '外送 數量'], ['la', '外送 金額']];
   const numCol = ([k, n]) => ({ id: k, title: n, num: 1, value: x => x[k] || null, html: x => x[k] ? `<span class="${x[k] < 0 ? 'neg' : ''}">${fmt(x[k])}</span>` : '—' });
   const itemsT = dataTable($('pTable'), { key: 'pos_items', toolbar: $('pToolsI'), empty: '沒有符合的商品', limit: 200, columns: [
-    { id: 'group', title: '品類', value: it => it.group, html: it => `<span class="tag cat">${esc(it.group || '')}</span>` },
+    { id: 'group', title: '品類', value: it => it.group, html: it => `<span class="badge">${esc(it.group || '')}</span>` },
     { id: 'sku', title: 'SKU', value: it => it.sku, html: it => `<span class="dim">${esc(it.sku)}</span>` },
     { id: 'name', title: '商品名稱', fixed: true, value: it => it.name, html: it => `<strong>${esc(it.name)}</strong>${it.mod ? ` <span class="dim">${esc(it.mod)}</span>` : ''}` },
     { id: 'price', title: '單價', num: 1, value: it => it.price, html: it => fmt(it.price) },
@@ -640,7 +661,7 @@ async function posPage(p, alive) {
   const filtered = () => { const q = params(), s = (q.q || '').trim().toLowerCase(); return (d.items || []).filter(it => !ignored.pos.has(it.sku) && (!q.group || it.group === q.group) && (!s || it.sku.toLowerCase().includes(s) || (it.name || '').toLowerCase().includes(s))).sort((a, b) => (b.da + b.ta + b.la) - (a.da + a.ta + a.la)); };
   const draw = () => {
     const q = params(), byGroup = q.tab === 'group';
-    document.querySelectorAll('#pTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (q.tab || '')));
+    document.querySelectorAll('#pTabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === (q.tab || ''))));
     $('pQ').disabled = byGroup;
     $('pTable').hidden = $('pToolsI').hidden = byGroup; $('pGTable').hidden = $('pToolsG').hidden = !byGroup;
     if (byGroup) groupsT.setRows((d.groups || []).filter(g => !q.group || g.group === q.group));
@@ -667,20 +688,20 @@ async function ignorePage(p, alive) {
   const count = k => (data || []).filter(r => r.kind === k && ignored[k].has(r.sku)).length;
   $('view').innerHTML = `
   <div class="card"><div class="sec-head"><div><h2>${kind === 'pos' ? 'POS 商品明細' : 'D365 品項明細'}</h2><p class="muted" id="iInfo"></p></div>
-    <div class="tabs" id="iKinds"><button type="button" data-kind="d365">D365（已忽略 ${count('d365')}）</button><button type="button" data-kind="pos">POS（已忽略 ${count('pos')}）</button></div></div>
-    <div class="filters"><input type="search" id="iQ" placeholder="搜尋貨號 / SKU 或品名" autocomplete="off"><select id="iShow"><option value="">全部品項</option><option value="on">只看已忽略</option><option value="off">只看未忽略</option></select><span class="tools" id="iTools"></span></div>
+    <div class="segmented" role="group" aria-label="資料種類" id="iKinds"><button type="button" class="segmented-item" data-kind="d365" aria-pressed="false">D365（已忽略 ${count('d365')}）</button><button type="button" class="segmented-item" data-kind="pos" aria-pressed="false">POS（已忽略 ${count('pos')}）</button></div></div>
+    <div class="filters"><input class="input" type="search" id="iQ" placeholder="搜尋貨號 / SKU 或品名" autocomplete="off"><select class="select" id="iShow"><option value="">全部品項</option><option value="on">只看已忽略</option><option value="off">只看未忽略</option></select><span class="tools" id="iTools"></span></div>
     <div class="table-wrap" id="iTable"></div></div>`;
   const table = dataTable($('iTable'), { key: 'ignore_' + kind, toolbar: $('iTools'), empty: '沒有符合的品項', limit: 500,
     sort: { id: 'sku', dir: 'asc' }, rowClass: r => ignored[kind].has(r.sku) ? 'ignored' : '',
     columns: [
-      { id: 'on', title: '忽略', fixed: true, value: r => ignored[kind].has(r.sku) ? 1 : 0, html: r => `<label class="switch"><input type="checkbox" data-sku="${esc(r.sku)}" ${ignored[kind].has(r.sku) ? 'checked' : ''}><span></span></label>` },
+      { id: 'on', title: '忽略', fixed: true, value: r => ignored[kind].has(r.sku) ? 1 : 0, html: r => `<input type="checkbox" role="switch" class="switch" aria-label="忽略 ${esc(r.name || r.sku)}" data-sku="${esc(r.sku)}" ${ignored[kind].has(r.sku) ? 'checked' : ''}>` },
       { id: 'sku', title: kind === 'pos' ? 'SKU' : '貨號', value: r => r.sku, html: r => `<span class="dim">${esc(r.sku)}</span>` },
       { id: 'name', title: '品名', fixed: true, value: r => r.name, html: r => `<strong>${esc(r.name || '')}</strong>` },
       { id: 'item_group', title: kind === 'pos' ? '品類' : '類別', value: r => r.item_group, html: r => esc(r.item_group || '') },
     ] });
   const draw = () => {
     const q = params(), s = (q.q || '').trim().toLowerCase();
-    document.querySelectorAll('#iKinds button').forEach(b => b.classList.toggle('on', b.dataset.kind === kind));
+    document.querySelectorAll('#iKinds button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
     const rows = all.filter(r => (!s || r.sku.toLowerCase().includes(s) || (r.name || '').toLowerCase().includes(s))
       && (!q.show || (q.show === 'on') === ignored[kind].has(r.sku)));
     table.setRows(rows);
@@ -719,8 +740,8 @@ function dbLine(k) { const n = coverage[k].size; return n ? `資料庫目前（$
 async function importPage() {
   head('管理', '匯入資料', '');
   $('view').innerHTML = `<div class="grid2 even">${ZONES.map(z => `
-    <div class="card"><h2>${z.title}</h2>
-      <label class="drop" data-zone="${z.id}" style="margin-top:14px"><input type="file" multiple accept=".xlsx,.xls,.XLS,.XLSX"><strong>拖曳檔案到這裡</strong> 或 點選選擇檔案<br><small>可一次選多個檔案</small></label>
+    <div class="card"><h2>${z.title}</h2><p class="muted">${z.note}</p>
+      <label class="drop" data-zone="${z.id}" style="margin-top:14px"><input type="file" multiple accept=".xlsx,.xls,.XLS,.XLSX">${ic('upload')}<strong>拖曳檔案到這裡</strong> 或 點選選擇檔案<br><small>可一次選多個檔案</small></label>
       <div class="table-wrap"><table style="margin-top:14px" hidden><thead><tr><th>檔案</th><th>檔案內日期</th><th>內容</th><th>狀態</th></tr></thead><tbody></tbody></table></div>
       <p class="muted" data-db="${z.id}" style="margin-top:10px">${dbLine(z.id)}</p></div>`).join('')}</div>
   <div class="card" id="gap"></div>`;
@@ -735,6 +756,7 @@ async function importPage() {
     zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('over'); go(e.dataTransfer.files); });
   });
 }
+const BADGE = { '': 'badge-success', cat: '', warn: 'badge-warning', miss: 'badge-danger' };
 async function importFiles(zone, files, table) {
   table.hidden = false;
   const tbody = table.querySelector('tbody');
@@ -743,9 +765,9 @@ async function importFiles(zone, files, table) {
   const jobs = [];
   for (const file of files) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${esc(file.name)}</td><td class="dim">—</td><td class="dim">—</td><td><span class="tag cat">解析中…</span></td>`;
+    tr.innerHTML = `<td>${esc(file.name)}</td><td class="dim">—</td><td class="dim">—</td><td><span class="badge">解析中…</span></td>`;
     tbody.prepend(tr);
-    const set = (dates, summary, status, cls = '') => { tr.children[1].innerHTML = dates; tr.children[2].innerHTML = summary; tr.children[3].innerHTML = `<span class="tag ${cls}">${status}</span>`; };
+    const set = (dates, summary, status, cls = '') => { tr.children[1].innerHTML = dates; tr.children[2].innerHTML = summary; tr.children[3].innerHTML = `<span class="badge ${BADGE[cls] || ''}">${status}</span>`; };
     try {
       const rows = await readSheet(file);
       const parsed = parseAny(rows, { fileName: file.name, defaultStore: store(), storeByName: name => nameToStore[name] || null, storeInText });
@@ -797,8 +819,8 @@ function askStore(card, count, preset) {
     const box = document.createElement('div');
     box.className = 'ask';
     box.innerHTML = `<strong>這 ${count} 份銷售資料是哪間店的？</strong><p class="muted">銷售報表裡沒有店號，請選擇要匯入的門店${preset !== store() ? '（已依標題或檔名預先選好）' : ''}。</p>
-      <div class="filters"><input type="search" placeholder="搜尋店名" data-q><select data-s>${all.map(storeOption).join('')}</select>
-      <button type="button" data-ok>確認匯入</button><button type="button" class="secondary" data-no>取消</button></div>`;
+      <div class="filters"><input class="input" type="search" placeholder="搜尋店名" data-q><select class="select" data-s>${all.map(storeOption).join('')}</select>
+      <button type="button" class="btn btn-primary" data-ok>確認匯入</button><button type="button" class="btn" data-no>取消</button></div>`;
     card.querySelector('.drop').after(box);
     const sel = box.querySelector('[data-s]'); sel.value = all.includes(preset) ? preset : all[0];
     box.querySelector('[data-q]').addEventListener('input', e => {
@@ -830,11 +852,11 @@ function renderGapCard() {
   if (!gaps) { el.innerHTML = '<h2>資料完整度</h2><p class="muted">還沒有任何資料。匯入後會從四種資料都有的第一天開始逐日檢查。</p>'; return; }
   const range = list => list.length ? (list.length === 1 ? md(list[0]) : `${md(list[0])} – ${md(list[list.length - 1])}`) : '無缺漏';
   el.innerHTML = `<h2>資料完整度</h2>
-    <div class="summary" style="margin-top:14px">${KINDS.map(([k, n]) => `<div class="metric ${gaps.per[k].length ? 'warn' : ''}"><span>${n} 缺漏</span><strong>${gaps.per[k].length} 天</strong><small>${range(gaps.per[k])}</small></div>`).join('')}</div>
+    <div class="summary" style="margin-top:14px">${KINDS.map(([k, n]) => `<div class="card stat-card ${gaps.per[k].length ? 'warn' : ''}"><div class="stat"><p class="stat-label">${n} 缺漏</p><div class="stat-row"><p class="stat-value">${gaps.per[k].length} 天</p></div><p class="stat-description">${range(gaps.per[k])}</p></div></div>`).join('')}</div>
     <div class="sec-head" style="margin-top:18px"><h2 style="font-size:1rem">缺漏清單</h2><span class="muted" style="margin:0">只列出有缺資料的日期，新的在上 · 共 ${gaps.list.length} 天</span></div>
-    ${gaps.list.length ? `<div class="table-wrap"><table style="margin-top:8px"><thead><tr><th>日期</th>${KINDS.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>
-      ${gaps.list.map(d => `<tr><td>${md(d)}（${wd(d)}）</td>${KINDS.map(([k]) => coverage[k].has(d) ? '<td><span class="tag">✓</span></td>' : '<td><span class="tag miss">缺</span></td>').join('')}</tr>`).join('')}
-    </tbody></table></div>` : '<p class="empty">全部齊全 ✓</p>'}`;
+    ${gaps.list.length ? `<div class="table-wrap"><table class="table table-compact" style="margin-top:8px"><thead><tr class="table-row"><th class="table-heading">日期</th>${KINDS.map(([, n]) => `<th class="table-heading">${n}</th>`).join('')}</tr></thead><tbody>
+      ${gaps.list.map(d => `<tr class="table-row"><td class="table-cell">${md(d)}（${wd(d)}）</td>${KINDS.map(([k]) => coverage[k].has(d) ? '<td class="table-cell"><span class="badge badge-success">✓</span></td>' : '<td><span class="badge badge-danger">缺</span></td>').join('')}</tr>`).join('')}
+    </tbody></table></div>` : '<p class="blank">全部齊全 ✓</p>'}`;
 }
 
 /* ---------- 上傳到 OneDrive（管理員） ---------- */

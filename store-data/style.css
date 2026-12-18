@@ -207,3 +207,10 @@ dialog.fview{width:min(1100px,calc(100% - 24px))}
 .side{border-inline-end:1px solid var(--color-line-divider)}
 @media(max-width:860px){.layout{background:none}}
 @media(max-width:860px){table.rules{min-width:760px}}
+/* 側欄沿用改版前的字級和圖示尺寸 */
+.brand{font-size:1.15rem;font-weight:800;padding:6px 8px 12px}
+.side .mk{width:30px;height:30px}.side .mk .icon{width:17px;height:17px}
+.side .nav-label{font-size:.72rem;font-weight:700;letter-spacing:1px;padding:16px 12px 6px}
+.side .nav-item{font-size:.93rem;gap:12px;padding:9px 12px;min-height:auto}
+.side .nav-item .icon{width:18px;height:18px}
+.side .nav-item[aria-current=page]{font-weight:700}

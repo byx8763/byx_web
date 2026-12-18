@@ -2,12 +2,12 @@
    兩種登入都沿用管理平台的登入（同一個網域）：
    - Supabase：共用 localStorage 的 health_public_key 與工作階段，直接查 Supabase（RLS 保護）。
    - Azure（公司登入）：共用管理平台的 MSAL 登入（同一分頁的 sessionStorage），經由 Azure 後端的 store-data API 讀寫。 */
-import { readSheet } from './sheets.mjs?v=20261218b';
-import { parseAny, dateRange } from './parsers.mjs?v=20261218b';
-import { dataTable } from './table.mjs?v=20261218b';
-import { createOneDrivePage } from './onedrive.mjs?v=20261218b';
-import { createRulesPage } from './msg-rules-page.mjs?v=20261218b';
-import { createFilesPage } from './files.mjs?v=20261218b';
+import { readSheet } from './sheets.mjs?v=20261218c';
+import { parseAny, dateRange } from './parsers.mjs?v=20261218c';
+import { dataTable } from './table.mjs?v=20261218c';
+import { createOneDrivePage } from './onedrive.mjs?v=20261218c';
+import { createRulesPage } from './msg-rules-page.mjs?v=20261218c';
+import { createFilesPage } from './files.mjs?v=20261218c';
 const ic = n => `<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 import { chartCore, chartForms } from '../vendor/master-ui/behaviors/chart-core.js?v=2.4.0';
 import { chartCartesian } from '../vendor/master-ui/behaviors/chart-cartesian.js?v=2.4.0';

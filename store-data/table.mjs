@@ -70,9 +70,9 @@ export function dataTable(host, o) {
   function render() {
     const cols = visible(), list = sorted();
     const shown = list.slice(0, limit);
-    host.innerHTML = `<table class="dt"><thead><tr>${cols.map(c => `<th data-col="${c.id}" class="sortable ${c.num ? 'num' : ''} ${prefs.widths[c.id] ? 'sized' : ''}" aria-sort="${sort?.id === c.id && sort.dir ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}" tabindex="0" title="點一下排序"${width(c.id)}>${esc(c.title)}<span class="grip" aria-hidden="true"></span></th>`).join('')}</tr></thead><tbody>
-      ${shown.map(r => `<tr class="${o.rowClass ? o.rowClass(r) : ''}">${cols.map(c => `<td class="${c.num ? 'num' : ''} ${prefs.widths[c.id] ? 'sized' : ''}"${width(c.id)}>${c.html(r)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}" class="dim">${esc(o.empty || '沒有資料')}</td></tr>`}
-      ${o.total && rows.length ? `<tr class="total">${cols.map(c => `<td class="${c.num ? 'num' : ''}">${o.total[c.id] ?? ''}</td>`).join('')}</tr>` : ''}
+    host.innerHTML = `<table class="dt${cols.length > 6 ? ' many' : ''}"><thead><tr>${cols.map(c => `<th data-col="${c.id}" class="sortable ${c.num ? 'num' : ''} ${prefs.widths[c.id] ? 'sized' : ''}" aria-sort="${sort?.id === c.id && sort.dir ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}" tabindex="0" title="點一下排序"${width(c.id)}>${esc(c.title)}<span class="grip" aria-hidden="true"></span></th>`).join('')}</tr></thead><tbody>
+      ${shown.map(r => `<tr class="${o.rowClass ? o.rowClass(r) : ''}">${cols.map(c => `<td class="${c.num ? 'num' : ''} ${prefs.widths[c.id] ? 'sized' : ''}" data-label="${esc(c.title)}"${width(c.id)}>${c.html(r)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}" class="dim">${esc(o.empty || '沒有資料')}</td></tr>`}
+      ${o.total && rows.length ? `<tr class="total">${cols.map(c => `<td class="${c.num ? 'num' : ''}" data-label="${esc(c.title)}">${o.total[c.id] ?? ''}</td>`).join('')}</tr>` : ''}
     </tbody></table>${list.length > limit ? `<button type="button" class="secondary more" data-more>再顯示 ${Math.min(o.limit || 300, list.length - limit)} 筆（目前 ${limit} / ${list.length}）</button>` : ''}`;
     host.querySelector('[data-more]')?.addEventListener('click', () => { limit += o.limit || 300; render(); });
     for (const th of host.querySelectorAll('th[data-col]')) {

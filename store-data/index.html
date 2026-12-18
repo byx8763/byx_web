@@ -3,13 +3,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://jalkhkwnyfwudbnukmdy.supabase.co https://byx-c4amh3a7dse0hfbz.southeastasia-01.azurewebsites.net https://byx8763.ciamlogin.com https://97935547-4042-437f-a246-c02a6145f53f.ciamlogin.com https://my.microsoftpersonalcontent.com https://*.microsoftpersonalcontent.com https://api.onedrive.com https://*.up.1drv.com; frame-src 'self' blob: https://byx8763.ciamlogin.com https://97935547-4042-437f-a246-c02a6145f53f.ciamlogin.com; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>資料中心</title>
-<link rel="stylesheet" href="style.css?v=20261216a">
+<link rel="stylesheet" href="style.css?v=20261218a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" crossorigin="anonymous" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@5.30.0/lib/msal-browser.min.js" integrity="sha384-jZgMryu+4u6YigBEcQY0MnBDCLVoqAGLm8S8PXoaGI2HJWA5XcxSalRmz/KFODUW" crossorigin="anonymous" defer></script>
 <script src="../azure-config.js?v=login20261202" defer></script>
-<script type="module" src="app.mjs?v=20261216a"></script>
+<script type="module" src="app.mjs?v=20261218a"></script>
 </head>
 <body class="pending">
+<!-- Icons: Lucide (https://lucide.dev), ISC License, see ../icons/LICENSE-lucide.txt --><svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false"><defs><symbol id="i-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol><symbol id="i-sales" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol><symbol id="i-delivery" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol><symbol id="i-product" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/></symbol><symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></symbol><symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol><symbol id="i-filter" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol><symbol id="i-store" viewBox="0 0 24 24"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol><symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol><symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol><symbol id="i-receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></symbol><symbol id="i-rules" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol></defs></svg>
 <div id="gate" class="gate">
   <section id="login" class="card login" hidden>
     <p class="brand-text">資料中心</p>
@@ -25,7 +26,7 @@
     <button type="button" id="azureLoginBtn" class="secondary">公司登入（Azure）</button>
   </section>
   <section id="denied" class="card lock" hidden>
-    <div class="lock-icon" aria-hidden="true">🔒</div>
+    <div class="lock-icon" aria-hidden="true"><svg class="i"><use href="#i-lock"/></svg></div>
     <h2>沒有使用權限</h2>
     <p class="muted">這個帳號尚未開通「資料中心」。<br>請聯絡管理員在「帳號管理」勾選此頁面後再試。</p>
     <div class="row-buttons"><a class="button secondary" href="../">回管理平台</a><button type="button" data-logout>登出</button></div>
@@ -34,29 +35,31 @@
 </div>
 
 <div id="app" class="layout" hidden>
-  <aside class="side">
-    <div class="brand">資料中心<small>銷售・外送・D365・POS</small></div>
-    <nav>
+  <header class="mtop"><button type="button" class="ghost" id="menuBtn" aria-label="開啟選單" aria-controls="side" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button><span class="mk"><svg class="i" aria-hidden="true"><use href="#i-db"/></svg></span><b id="mTitle">資料中心</b><span class="av" id="mAvatar" aria-hidden="true">管</span></header>
+  <aside class="side" id="side">
+    <div class="brand"><span class="mk"><svg class="i" aria-hidden="true"><use href="#i-db"/></svg></span><span>資料中心</span></div>
+    <nav aria-label="資料中心選單">
       <p class="navlabel">資料</p>
-      <a class="nav" href="#sales" data-nav="sales">💰 銷售資料（營業額）</a>
-      <a class="nav" href="#delivery" data-nav="delivery">🛵 外送訂單</a>
-      <a class="nav" href="#d365" data-nav="d365">📦 D365 原物料進出存</a>
-      <a class="nav" href="#pos" data-nav="pos">🧾 POS 點購明細</a>
+      <a class="nav" href="#sales" data-nav="sales"><svg class="i" aria-hidden="true"><use href="#i-sales"/></svg><span>銷售資料</span></a>
+      <a class="nav" href="#delivery" data-nav="delivery"><svg class="i" aria-hidden="true"><use href="#i-delivery"/></svg><span>外送訂單</span></a>
+      <a class="nav" href="#d365" data-nav="d365"><svg class="i" aria-hidden="true"><use href="#i-product"/></svg><span>D365 原物料進出存</span></a>
+      <a class="nav" href="#pos" data-nav="pos"><svg class="i" aria-hidden="true"><use href="#i-receipt"/></svg><span>POS 點購明細</span></a>
       <p class="navlabel" data-admin hidden>管理</p>
-      <a class="nav" href="#ignore" data-nav="ignore" data-admin hidden>🙈 忽略名單</a>
-      <a class="nav" href="#import" data-nav="import" data-admin hidden>⬆️ 匯入資料 <span id="gapBadge" class="badge" hidden></span></a>
-      <a class="nav" href="#onedrive" data-nav="onedrive" data-admin hidden>☁️ 上傳到 OneDrive</a>
-      <a class="nav" href="#files" data-nav="files" data-admin hidden>📂 OneDrive 檔案</a>
-      <a class="nav" href="#msgrules" data-nav="msgrules" data-admin hidden>🗂️ 分類規則</a>
-      <a class="nav" href="../">↩︎ 回管理平台</a>
+      <a class="nav" href="#ignore" data-nav="ignore" data-admin hidden><svg class="i" aria-hidden="true"><use href="#i-eye-off"/></svg><span>忽略名單</span></a>
+      <a class="nav" href="#import" data-nav="import" data-admin hidden><svg class="i" aria-hidden="true"><use href="#i-upload"/></svg><span>匯入資料</span> <span id="gapBadge" class="badge" hidden></span></a>
+      <a class="nav" href="#onedrive" data-nav="onedrive" data-admin hidden><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg><span>上傳到 OneDrive</span></a>
+      <a class="nav" href="#files" data-nav="files" data-admin hidden><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><span>OneDrive 檔案</span></a>
+      <a class="nav" href="#msgrules" data-nav="msgrules" data-admin hidden><svg class="i" aria-hidden="true"><use href="#i-rules"/></svg><span>分類規則</span></a>
+      <a class="nav back" href="../"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span>回管理平台</span></a>
     </nav>
-    <div class="who"><div class="av" id="avatar">管</div><div><strong id="whoName">—</strong><small><span id="whoRole"></span> · <button type="button" class="linkish" data-logout>登出</button></small></div></div>
+    <div class="who"><div class="av" id="avatar">管</div><div class="who-text"><strong id="whoName">—</strong><small id="whoRole"></small></div><button type="button" class="ghost" data-logout title="登出" aria-label="登出"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg></button></div>
   </aside>
+  <div class="scrim" id="scrim" hidden></div>
   <main id="main">
     <div id="gapAlert" class="alert" hidden></div>
     <div class="top">
       <div><div class="crumb" id="crumb">資料中心</div><h1 id="title">—</h1><p class="muted" id="subtitle"></p></div>
-      <div class="tools" id="tools"><select id="store" aria-label="門店"></select><span id="dateTools"></span></div>
+      <div class="tools" id="tools"><select id="store" aria-label="門店"></select><span id="dateTools" class="date-tools"></span></div>
     </div>
     <div id="view"></div>
   </main>

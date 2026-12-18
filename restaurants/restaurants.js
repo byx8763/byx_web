@@ -1,4 +1,5 @@
-/* 餐廳資料：門市店號、名稱、地址與營業時間（資料來源：肯德基官網，見 restaurants/stores.json）。 */
+/* 餐廳資料：門市店號、名稱、地址與營業時間（資料來源：肯德基官網，見 restaurants/stores.json）。
+   管理員在資料中心設定 Google Places API 後，後端定時更新的營業時間、電話、評分與評論數會覆蓋 stores.json 的值。 */
 (() => {
   const DAYS = ['一','二','三','四','五','六','日'];
   const filters = new Set();
@@ -125,10 +126,36 @@ ${s.phone ? `<div class="store-phone">${icon('phone')}${phoneLink(s)}</div>` : '
     el('storeCount').textContent = '載入中…';
     try {
       stores = await loading;
+      applyGoogle();
       const cities = [...new Set(stores.map(s => s.city))];
       el('storeCity').insertAdjacentHTML('beforeend', cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(''));
       render();
     } catch (err) { loading = null; el('storeCount').textContent = '餐廳資料載入失敗：' + err.message; }
+  }
+
+  // Google 定時更新的資料：讀不到（後端未部署、沒設定）就用 stores.json 原本的值，不影響頁面。
+  const HOURS = /^\d{2}:\d{2}-\d{2}:\d{2}$/;
+  let google = null, googleTried = false;
+  function applyGoogle() {
+    if (!google) return;
+    const byId = new Map(google.map(g => [g.id, g]));
+    stores = stores.map(s => {
+      const g = byId.get(s.id); if (!g) return s;
+      const out = {...s};
+      if (Number.isFinite(g.rating)) out.rating = g.rating;
+      if (Number.isInteger(g.reviews)) out.reviews = g.reviews;
+      if (Array.isArray(g.hours) && g.hours.length === 7 && g.hours.every(h => HOURS.test(h))) out.hours = g.hours;
+      if (g.phone) out.phone = g.phone;
+      if (g.map) out.map = g.map;
+      return out;
+    });
+    const latest = google.map(g => g.updatedAt).filter(Boolean).sort().pop();
+    if (latest) el('storeUpdated').textContent = ' Google 資料更新於 ' + new Intl.DateTimeFormat('zh-TW', {timeZone:'Asia/Taipei', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).format(new Date(latest));
+  }
+  function loadGoogle() {
+    if (googleTried || typeof backend !== 'function') return;
+    googleTried = true;
+    backend('/places/stores').then(list => { if (!Array.isArray(list) || !list.length) return; google = list; if (stores.length) { applyGoogle(); render(); } }).catch(() => {});
   }
 
   el('storeSearch').addEventListener('input', render);
@@ -143,5 +170,5 @@ ${s.phone ? `<div class="store-phone">${icon('phone')}${phoneLink(s)}</div>` : '
   }));
   document.querySelectorAll('[data-store-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.storeView)));
   el('storeRows').addEventListener('click', event => { const b = event.target.closest('[data-store-locate]'); if (b) focusStore(b.dataset.storeLocate); });
-  window.Restaurants = {show: async () => { await load(); if (view === 'map') drawMap(false); }};
+  window.Restaurants = {show: async () => { loadGoogle(); await load(); if (view === 'map') drawMap(false); }};
 })();

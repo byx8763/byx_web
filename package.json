@@ -1,0 +1,12 @@
+{
+  "name": "byx-web",
+  "private": true,
+  "description": "靜態網站，由 GitHub Pages 直接發布，沒有建置步驟。這裡只用來釘住前端套件版本。",
+  "scripts": {
+    "vendor:master-ui": "mkdir -p vendor/master-ui && cp node_modules/@master/ui/dist/base.css vendor/master-ui/base.css && cp node_modules/@master/ui/dist/standalone.css vendor/master-ui/master-ui.css && cp node_modules/@master/ui/LICENSE vendor/master-ui/LICENSE",
+    "test": "node --test store-data/test/*.test.mjs"
+  },
+  "dependencies": {
+    "@master/ui": "2.4.0"
+  }
+}

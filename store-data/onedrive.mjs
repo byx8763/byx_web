@@ -1,8 +1,8 @@
 /* 資料中心：上傳到 OneDrive（只有管理員）。
    後端（Azure onedrive/{action}）確認是管理員後，替每個檔案建立一次性的上傳網址；
    瀏覽器直接把檔案分段傳到 OneDrive，不經過 Azure。檔案先照「分類規則」分，都不符合就依「類型／月份」放。 */
-import { classify, UNSORTED, draftFromMsg, fillFolder } from './msg-rules.mjs?v=20261218b';
-import { parseMsgBytes, openMsgPreview } from './msg-view.mjs?v=20261218b';
+import { classify, UNSORTED, draftFromMsg, fillFolder } from './msg-rules.mjs?v=20261218c';
+import { parseMsgBytes, openMsgPreview } from './msg-view.mjs?v=20261218c';
 
 const CHUNK = 320 * 1024 * 32; // 10 MiB，OneDrive 規定分段大小要是 320 KiB 的倍數
 const TYPES_FALLBACK = [['試算表', ['xlsx', 'xls', 'xlsm', 'xlsb', 'csv', 'ods', 'numbers']], ['PDF', ['pdf']], ['文件', ['doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'pages', 'ppt', 'pptx', 'odp', 'key']], ['圖片', ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp', 'tif', 'tiff', 'svg']], ['影片', ['mp4', 'mov', 'avi', 'mkv', 'wmv', 'm4v', 'webm']], ['音訊', ['mp3', 'm4a', 'wav', 'aac', 'flac', 'ogg']], ['壓縮檔', ['zip', 'rar', '7z', 'tar', 'gz']], ['郵件', ['msg', 'eml']]];

@@ -1,7 +1,7 @@
 /* Outlook 郵件（.msg）預覽：像 Outlook 閱讀窗格一樣顯示主旨、寄件者、收件者、副本、時間、附件與內文。
    全部在瀏覽器裡解析，不經過後端。內文放在沙箱 iframe 裡（不執行任何程式），外部圖片與資源一律不載入，
    信裡的內嵌圖片（cid:）換成附件本身。 */
-const PARSER = new URL('../vendor/msgreader/msg.mjs?v=20261218c', import.meta.url).href;
+const PARSER = new URL('../vendor/msgreader/msg.mjs?v=20261218d', import.meta.url).href;
 let parserModule = null;
 export async function parseMsgBytes(bytes) {
   parserModule ||= await import(PARSER);

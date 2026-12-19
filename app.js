@@ -186,7 +186,7 @@ async function loadMe() {
   showAccount();
 }
 async function load() { await loadMe(); const data=(canView('staff')||canView('health')) ? await employeeStore.list() : []; if (!data) return; employees=data; if (me.missing) notice('這個帳號還沒有設定所屬店，請聯絡管理員。'); renderStoreFilters(); render(); renderStaff(); renderHome(); }
-function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); document.body.classList.remove('access-ready'); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage('home'); } else { $('dashboard').hidden=true; $('staffPage').hidden=true; $('accountsPage').hidden=true; $('loginsPage').hidden=true; window.LoginRecords?.reset(); $('hrSwitch').hidden=true; $('homePage').hidden=true; $('couponPage').hidden=true; $('restaurantPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; document.title='管理平台'; } }
+function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); document.body.classList.remove('access-ready'); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('mtop').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage('home'); } else { $('dashboard').hidden=true; $('staffPage').hidden=true; $('accountsPage').hidden=true; $('loginsPage').hidden=true; window.LoginRecords?.reset(); $('hrSwitch').hidden=true; $('homePage').hidden=true; $('couponPage').hidden=true; $('restaurantPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; document.title='管理平台'; } }
 // 側欄底部顯示目前登入的帳號與權限。
 async function showAccount() {
   let name = '';
@@ -197,7 +197,7 @@ async function showAccount() {
   name = me.display_name || name;
   $('accountName').textContent = name || '管理員';
   $('accountName').title = name;
-  $('accountAvatar').textContent = (name.trim()[0] || '管').toUpperCase();
+  $('accountAvatar').textContent = $('mAvatar').textContent = (name.trim()[0] || '管').toUpperCase();
   const role = me.is_admin ? '管理員' : (me.stores||[]).map(code=>window.StoreDirectory?.shortName(code)||code).join('、') || '未設定店';
   $('accountMode').textContent = role;
 }

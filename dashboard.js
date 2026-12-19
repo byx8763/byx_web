@@ -13,8 +13,24 @@ function setMenu(open) {
   $('sidebar').classList.toggle('open', show);
   $('navBackdrop').hidden = !show;
   $('menuOpen').setAttribute('aria-expanded', String(show));
+  $('menuTop').setAttribute('aria-expanded', String(show));
 }
 $('menuOpen').addEventListener('click', () => setMenu(!$('sidebar').classList.contains('open')));
+$('menuTop').addEventListener('click', () => setMenu(!$('sidebar').classList.contains('open')));
+
+/* ---------- 外觀：淺色、深色、跟隨系統（和資料中心共用設定） ---------- */
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function showTheme() {
+  const value = window.sdTheme?.get() || 'system';
+  document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeSet === value)));
+  const dark = value === 'dark' || (value === 'system' && darkQuery.matches);
+  $('mTheme').setAttribute('aria-label', dark ? '切換淺色模式' : '切換深色模式');
+  $('mTheme').querySelector('use').setAttribute('href', dark ? '#i-sun' : '#i-moon');
+}
+document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => { window.sdTheme?.set(b.dataset.themeSet); showTheme(); }));
+$('mTheme').addEventListener('click', () => { const v = window.sdTheme?.get() || 'system'; const dark = v === 'dark' || (v === 'system' && darkQuery.matches); window.sdTheme?.set(dark ? 'light' : 'dark'); showTheme(); });
+darkQuery.addEventListener('change', showTheme);
+showTheme();
 $('navBackdrop').addEventListener('click', () => setMenu(false));
 document.addEventListener('keydown', event => { if (event.key === 'Escape') setMenu(false); });
 mobileNav.addEventListener('change', () => setMenu(false));
@@ -29,7 +45,7 @@ function showPage(page) {
   $('add').hidden = !HR_PAGES.includes(page);
   currentPage = page;
   const [title, crumb] = PAGE_INFO[page];
-  $('pageTitle').textContent = page === 'home' ? homeGreeting() : title; $('pageCrumb').textContent = crumb;
+  $('pageTitle').textContent = page === 'home' ? homeGreeting() : title; $('pageCrumb').textContent = crumb; $('mTitle').textContent = title;
   document.title = `${title}｜管理平台`;
   document.querySelectorAll('[data-page]').forEach(b => {
     const on = b.dataset.page === page || (b.dataset.tabGroup === 'pms' && PMS_PAGES.includes(page)) || (b.dataset.tabGroup === 'hr' && HR_PAGES.includes(page));
@@ -75,7 +91,7 @@ function renderHome() {
   items.sort((a,b) => a.deadline - b.deadline);
   const training = trainingReminders();
   $('homeReminders').innerHTML = items.length + training.length ? items.map(({e,type,result}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${type}</strong><small>到期日：${escapeText(result.text)}</small></span><span class="status ${result.state}">${escapeText(result.label)}</span></button>`).join('') +
-    training.map(({e,label,rule}) => `<button type="button" class="reminder" data-staff-remind="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${label}</strong><small>${escapeText(rule)}</small></span><span class="status overdue">訓練未完成</span></button>`).join('') : '<p class="empty">目前沒有待處理事項。</p>';
+    training.map(({e,label,rule}) => `<button type="button" class="reminder" data-staff-remind="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${label}</strong><small>${escapeText(rule)}</small></span><span class="status overdue">訓練未完成</span></button>`).join('') : '<p class="blank">目前沒有待處理事項。</p>';
   renderCouponKpi();
 }
 $('homeReminders').addEventListener('click', event => {

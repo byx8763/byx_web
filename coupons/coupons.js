@@ -12,7 +12,7 @@ function renderCoupons() {
   const active = (include.length ? 1 : 0) + (exclude.length ? 1 : 0) + (validity !== 'all' ? 1 : 0);
   $('couponFilterCount').textContent = active ? String(active) : '';
   $('couponFilterDone').textContent = `顯示 ${results.length} 筆`;
-  $('couponResults').innerHTML = results.map(c => `<details class="coupon"><summary><span><strong>${escapeText(c.coupon_code)}　${escapeText(c.name)}</strong><small>${escapeText(c.start_date || '—')} ～ ${escapeText(c.end_date || '—')}</small></span><b>NT$${escapeText(c.price ?? '—')}</b></summary><ul>${c.items.map(i=>`<li>${escapeText(i.name || '')} × ${escapeText(i.count ?? 1)}${Array.isArray(i.flavors) ? i.flavors.map(f=>`<div class="hint">可更換：${escapeText(f.name || '')}　加價 ${escapeText(f.addition_price ?? 0)}</div>`).join('') : ''}</li>`).join('')}</ul></details>`).join('') || '<p class="empty">沒有符合條件的優惠券。</p>';
+  $('couponResults').innerHTML = results.map(c => `<details class="coupon"><summary><span><strong>${escapeText(c.coupon_code)}　${escapeText(c.name)}</strong><small>${escapeText(c.start_date || '—')} ～ ${escapeText(c.end_date || '—')}</small></span><b>NT$${escapeText(c.price ?? '—')}</b></summary><ul>${c.items.map(i=>`<li>${escapeText(i.name || '')} × ${escapeText(i.count ?? 1)}${Array.isArray(i.flavors) ? i.flavors.map(f=>`<div class="hint">可更換：${escapeText(f.name || '')}　加價 ${escapeText(f.addition_price ?? 0)}</div>`).join('') : ''}</li>`).join('')}</ul></details>`).join('') || '<p class="blank">沒有符合條件的優惠券。</p>';
 }
 async function refreshCoupons() {
   $('couponRefresh').disabled = true; $('couponNotice').textContent = '正在更新優惠券…';

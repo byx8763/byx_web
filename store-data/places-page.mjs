@@ -6,7 +6,7 @@ const when = ts => ts ? new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipe
 // 每月大約要查幾次「地點詳細資料」（30 天）。
 const perMonth = (hours, stores) => Math.round(720 / hours) * stores;
 
-export function createPlacesPage({ call, view, head, isAlive }) {
+export function createPlacesPage({ call, view, head, isAlive, extra }) {
   let s = null, filter = 'problem';
 
   async function load() {
@@ -53,10 +53,12 @@ export function createPlacesPage({ call, view, head, isAlive }) {
         ${rows.length ? `<div class="table-wrap"><table class="table table-compact" style="margin-top:8px"><thead><tr class="table-row"><th class="table-heading">店號</th><th class="table-heading">Google 名稱</th><th class="table-heading">評分</th><th class="table-heading">評論數</th><th class="table-heading">今日營業</th><th class="table-heading">最後成功</th><th class="table-heading">狀態</th></tr></thead><tbody>
           ${rows.map(p => { const today = Array.isArray(p.hours) ? p.hours[(new Date().getDay() + 6) % 7] : ''; return `<tr class="table-row"><td class="table-cell">${esc(p.id)}</td><td class="table-cell">${esc(p.name || '—')}</td><td class="table-cell">${p.rating ?? '—'}</td><td class="table-cell">${p.reviews == null ? '—' : Number(p.reviews).toLocaleString('zh-TW')}</td><td class="table-cell">${esc(today || '—')}</td><td class="table-cell">${when(p.updatedAt)}</td><td class="table-cell">${p.error ? `<span class="badge badge-danger">${esc(p.error)}</span>` : '<span class="badge badge-success">正常</span>'}</td></tr>`; }).join('')}
         </tbody></table></div>` : `<p class="blank">${places.length ? '全部正常 ✓' : '還沒更新過。儲存金鑰後按「立即更新一次」。'}</p>`}
-      </div>`;
+      </div>
+      <div id="extraSection" class="extra-section"></div>`;
     const cost = () => { const h = Number(view.querySelector('#pInterval').value), c = perMonth(h, n); view.querySelector('#pCost').innerHTML = `${n} 間店 × ${LABEL[h] || h + ' 小時'} ≈ 每月 ${c.toLocaleString('zh-TW')} 次查詢。${c > 1000 ? '<span class="danger-text">超過 Google 每月 1,000 次免費額度，超過的部分會計費。</span>' : '在 Google 每月 1,000 次免費額度內。'}`; };
     cost();
     view.querySelector('#pInterval').addEventListener('change', cost);
+    extra?.(view.querySelector('#extraSection'));
     view.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { filter = b.dataset.f; render(); }));
     const status = (t, err) => { const el = view.querySelector('#pStatus'); el.textContent = t; el.className = 'status' + (err ? ' error' : ''); };
     const body = extra => ({ interval: Number(view.querySelector('#pInterval').value), enabled: view.querySelector('#pEnabled').checked, ...extra });

@@ -9,6 +9,9 @@ import { createOneDrivePage } from './onedrive.mjs?v=20261218d';
 import { createRulesPage } from './msg-rules-page.mjs?v=20261218d';
 import { createFilesPage } from './files.mjs?v=20261218d';
 import { createPlacesPage } from './places-page.mjs?v=20261219a';
+import { createSoldoutPage } from './soldout-page.mjs?v=20261219a';
+import { createSoldoutSettings } from './soldout-settings.mjs?v=20261219a';
+import { createCodesPage } from './codes-page.mjs?v=20261219a';
 const ic = n => `<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 import { chartCore, chartForms } from '../vendor/master-ui/behaviors/chart-core.js?v=2.4.0';
 import { chartCartesian } from '../vendor/master-ui/behaviors/chart-cartesian.js?v=2.4.0';
@@ -324,13 +327,13 @@ function setHash(p, obj, replace = false) {
   if (replace) history.replaceState(null, '', h); else if (location.hash !== h) location.hash = h; else route();
 }
 const patch = (obj, replace = true) => setHash(page(), { ...params(), ...obj }, replace);
-const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage, files: filesPage, msgrules: msgRulesPage, places: placesPage };
+const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage, files: filesPage, msgrules: msgRulesPage, places: placesPage, soldout: soldoutPage, codes: codesPage };
 const ADMIN_PAGES = ['import', 'ignore', 'onedrive', 'files', 'msgrules', 'places'];
 let routeToken = 0;
 async function route() {
   let p = page();
   if (!PAGES[p] || (ADMIN_PAGES.includes(p) && !me.is_admin)) p = 'sales';
-  $('store').hidden = ['onedrive', 'files', 'msgrules', 'places'].includes(p); // OneDrive、分店資料更新和門店無關
+  $('store').hidden = ['onedrive', 'files', 'msgrules', 'places', 'soldout', 'codes'].includes(p); // OneDrive、分店資料更新、官網售完、代碼對照和門店無關
   document.querySelectorAll('[data-nav]').forEach(a => a.dataset.nav === p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   renderGapAlert();
   const token = ++routeToken;
@@ -894,7 +897,18 @@ function msgRulesPage(q, alive) {
 
 /* ---------- 分店資料更新（管理員）：Google Places API 金鑰與更新頻率 ---------- */
 function placesPage(q, alive) {
-  return createPlacesPage({ call: (action, method, body) => backend('/places/' + action, method, body), view: $('view'), head, isAlive: alive }).show();
+  const soldout = createSoldoutSettings({ call: (action, method, body) => backend('/soldout/' + action, method, body), isAlive: alive });
+  return createPlacesPage({ call: (action, method, body) => backend('/places/' + action, method, body), view: $('view'), head, isAlive: alive, extra: el => soldout.mount(el) }).show();
 }
 
 start().catch(e => showGate('login', '發生錯誤：' + e.message));
+
+/* ---------- 門市售完查詢：官網各門市售完快照 ---------- */
+function soldoutPage(q, alive) {
+  return createSoldoutPage({ load: () => backend('/soldout/latest'), view: $('view'), head, isAlive: alive }).show();
+}
+
+/* ---------- 代碼對照：官網餐點代碼與優惠券 product_code ---------- */
+function codesPage(q, alive) {
+  return createCodesPage({ load: () => backend('/soldout/codes'), view: $('view'), head, isAlive: alive }).show();
+}

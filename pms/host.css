@@ -1,1 +1,2 @@
-.pms-menu{display:contents}.pms-menu .nav-item{gap:12px}.pms-view{display:block;min-width:0}#pmsPage[hidden]{display:none}#pmsPage{min-width:0}
+.pms-menu{display:contents}.pms-view{display:block;min-width:0}#pmsPage[hidden]{display:none}#pmsPage{min-width:0}
+#pmsPage>.btn{align-self:flex-start}

@@ -60,10 +60,10 @@
     $('acctRows').innerHTML = visible.map(a => `<tr>
       <td><strong>${esc(a.display_name || a.email)}</strong>${a.display_name ? `<small>${esc(a.email)}</small>` : ''}${!a.has_supabase || !a.has_azure ? `<small class="unassigned">只有 ${a.has_supabase ? 'Supabase' : 'Azure'} 登入</small>` : ''}</td>
       <td class="acct-stores">${a.is_admin ? '<span class="muted">全部店</span>' : storeText(a.stores)}</td>
-      <td>${a.is_admin ? '<span class="badge admin">管理員</span>' : '<span class="badge">一般</span>'}</td>
+      <td>${a.is_admin ? '<span class="badge badge-sm badge-info">管理員</span>' : '<span class="badge badge-sm">一般</span>'}</td>
       <td class="acct-pages">${pagesText(a)}</td>
       <td>${a.is_admin || !a.reports_own_stores_only ? '全部店' : '只看所屬店'}</td>
-      <td>${a.disabled ? '<span class="badge off">已停用</span>' : '<span class="badge on">啟用中</span>'}</td>
+      <td>${a.disabled ? '<span class="badge badge-sm badge-danger">已停用</span>' : '<span class="badge badge-sm badge-success">啟用中</span>'}</td>
       <td><button type="button" class="link" data-acct-edit="${esc(a.id)}">編輯</button></td></tr>`).join('');
     $('acctEmpty').hidden = visible.length > 0 || !loaded;
   }
@@ -72,7 +72,7 @@
   function renderPicker() {
     const term = $('acctStoreSearch').value.trim().toLowerCase();
     const list = stores.filter(s => !term || `${s.code} ${s.name} ${s.city}`.toLowerCase().includes(term));
-    $('acctStoreList').innerHTML = list.slice(0, 300).map(s => `<label><input type="checkbox" value="${esc(s.code)}"${picked.has(s.code) ? ' checked' : ''}>${esc(s.code)} ${esc(s.name)}<small>${esc(s.city)}</small></label>`).join('') || '<p class="empty">找不到符合的店</p>';
+    $('acctStoreList').innerHTML = list.slice(0, 300).map(s => `<label><input type="checkbox" value="${esc(s.code)}"${picked.has(s.code) ? ' checked' : ''}>${esc(s.code)} ${esc(s.name)}<small>${esc(s.city)}</small></label>`).join('') || '<p class="blank">找不到符合的店</p>';
     $('acctPicked').innerHTML = [...picked].sort().map(c => `<button type="button" data-unpick="${esc(c)}" aria-label="移除 ${esc(window.StoreDirectory.name(c))}">${esc(window.StoreDirectory.name(c))}</button>`).join('');
     $('acctStoreCount').textContent = picked.size ? `已選 ${picked.size} 間` : '';
   }

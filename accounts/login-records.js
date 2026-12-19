@@ -36,7 +36,7 @@
     $('loginTotal').textContent = list.length;
     $('loginFailed').textContent = list.filter(r => !r.success).length;
     $('loginUnknown').textContent = list.filter(r => !r.account_exists).length;
-    $('loginRows').innerHTML = list.map(r => `<tr><td class="nowrap">${esc(when(r.created_at))}</td><td>${r.account_exists ? esc(r.email) : `<span class="unknown-account" title="這個帳號不存在">(${esc(r.email)})</span>`}</td><td>${channel(r)}</td><td class="mono">${esc(r.ip || '—')}</td><td>${r.success ? '<span class="badge on">成功</span>' : '<span class="badge off">失敗</span>'}${r.detail ? `<small>${esc(r.detail)}</small>` : ''}</td></tr>`).join('');
+    $('loginRows').innerHTML = list.map(r => `<tr><td class="nowrap">${esc(when(r.created_at))}</td><td>${r.account_exists ? esc(r.email) : `<span class="unknown-account" title="這個帳號不存在">(${esc(r.email)})</span>`}</td><td>${channel(r)}</td><td class="mono">${esc(r.ip || '—')}</td><td>${r.success ? '<span class="badge badge-sm badge-success">成功</span>' : '<span class="badge badge-sm badge-danger">失敗</span>'}${r.detail ? `<small>${esc(r.detail)}</small>` : ''}</td></tr>`).join('');
     $('loginEmpty').hidden = list.length > 0;
     $('loginExport').disabled = !list.length;
   }

@@ -1,17 +1,17 @@
 /* The dashboards borrow the signed-in host's API; credentials stay in this window. */
 (() => {
   const pages = {delivery:['外送訂單','Foodpanda / UberEats 外送訂單','delivery-orders'],sales:['銷售報表','TC Sales 報表與多店比較','sales-dashboard'],product:['產品管理','預估下量、執行報表與產品設定','product-dashboard'],revenue:['營業額分析','每日營業額與每小時明細','revenue-analysis']};
-  const icon=key=>`<svg class="i" aria-hidden="true"><use href="#i-${key}"/></svg>`;
+  const icon=key=>`<svg class="icon" aria-hidden="true"><use href="#i-${key}"/></svg>`;
   let generation = 0;
   const section = document.createElement('section');
   section.id = 'pmsPage'; section.hidden = true;
   document.querySelector('.shell').append(section);
   const group = document.createElement('div'); group.className = 'pms-menu';
-  group.innerHTML = '<p class="pms-menu-label">PMS 營運</p>'+Object.entries(pages).map(([key,[title]])=>`<button class="nav-item" data-page="${key}"><span class="nav-icon">${icon(key)}</span><span>${title}</span></button>`).join('');
+  group.innerHTML = '<p class="nav-label pms-menu-label">PMS 營運</p>'+Object.entries(pages).map(([key,[title]])=>`<button class="nav-item" data-page="${key}">${icon(key)}${title}</button>`).join('');
   document.querySelector('#sidebar nav').append(group);
   const shortcuts = document.querySelector('.shortcut-grid');
   if(shortcuts) shortcuts.insertAdjacentHTML('beforeend',Object.entries(pages).map(([key,[title,description]])=>`<button class="shortcut" data-go="${key}"><strong>${icon(key)}${title}</strong><span>${description}</span></button>`).join(''));
-  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=layout20261202',document.currentScript.src).href; document.head.append(style);
+  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=mui20261219',document.currentScript.src).href; document.head.append(style);
   const base = new URL('.',document.currentScript.src);
   let activeContext=null,viewGeneration=0;
   const dispose=()=>{viewGeneration++;activeContext?.dispose();activeContext=null;section.replaceChildren();};
@@ -45,7 +45,7 @@
         // Native same-document components isolate styles and IDs without a nested document.
         const root=element.attachShadow({mode:'open'});window.TableSort?.watch(root);section.replaceChildren(element);activeContext=createContext(root,window.PMSHost);
         await view.mount(activeContext);
-      }catch(error){if(current!==viewGeneration)return;activeContext?.dispose();activeContext=null;section.replaceChildren();const message=document.createElement('p');message.setAttribute('role','alert');message.textContent='無法載入看板：'+error.message;const retry=document.createElement('button');retry.textContent='重試';retry.onclick=()=>{delete section.dataset.page;window.PMSHost.showPage(page);};section.append(message,retry);}
+      }catch(error){if(current!==viewGeneration)return;activeContext?.dispose();activeContext=null;section.replaceChildren();const message=document.createElement('p');message.setAttribute('role','alert');message.textContent='無法載入看板：'+error.message;const retry=document.createElement('button');retry.textContent='重試';retry.className='btn';retry.onclick=()=>{delete section.dataset.page;window.PMSHost.showPage(page);};section.append(message,retry);}
     },
     canLeave(page){if(page&&page===section.dataset.page)return true;return !activeContext?.hasFailedSave()||confirm('設定自動儲存失敗，離開後這些變更不會保留。確定離開此頁面？');},
     reset(){generation++;dispose();section.hidden=true;delete section.dataset.page;}

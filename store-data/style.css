@@ -228,6 +228,7 @@ table.dt .table-cell,table.dt .table-heading{padding-inline:.65rem}
 .so-store-text{display:flex;flex-direction:column;gap:2px;min-width:0}.so-store-text small{color:var(--color-text-muted)}.so-store-text small.danger-text{color:var(--color-danger)}
 .so-bar{display:block;width:140px;height:5px;border-radius:3px;background:var(--color-surface-inset);margin-top:4px}.so-bar i{display:block;height:100%;border-radius:3px;background:var(--color-danger)}
 .so-detail{min-width:0}.so-detail h3{margin:0 0 2px}.so-detail>.muted{margin:0 0 10px}
+.so-sub{margin:22px 0 2px;display:flex;align-items:center;gap:8px}.so-detail .so-sub+.muted{margin:0 0 6px}
 .so-comps span{display:inline-block;font-size:.78rem;background:var(--color-surface-inset);border-radius:5px;padding:1px 6px;margin:1px 4px 1px 0;color:var(--color-text-muted)}
 .so-count{white-space:nowrap}.so-count .so-bar{width:110px}
 .so-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.so-chips .chip{cursor:pointer;font:inherit;font-size:.78rem}

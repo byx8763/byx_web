@@ -12,6 +12,7 @@ export function resultText(r) {
   if (!r) return '還沒抓過';
   if (r.fatal) return `失敗：${r.fatal}`;
   const parts = [`${r.ok}/${r.total} 家`, `售完 ${r.soldout} 項`];
+  if (r.couponSoldout != null) parts.push(`優惠券售完 ${r.couponSoldout} 張`);
   if (r.closed) parts.push(`非餐期 ${r.closed} 家`);
   if (r.failed) parts.push(`失敗 ${r.failed} 家`);
   return parts.join('，');

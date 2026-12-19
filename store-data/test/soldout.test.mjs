@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarize, shortName, storeLabel, matches, storeMatches } from '../soldout-page.mjs';
+import { summarize, shortName, storeLabel, matches, storeMatches, couponMatches } from '../soldout-page.mjs';
 import { tag, find } from '../codes-page.mjs';
 import { resultText, codesText } from '../soldout-settings.mjs';
 
@@ -37,5 +37,16 @@ test('抓取結果文字', () => {
   assert.equal(resultText(null), '還沒抓過');
   assert.equal(resultText({ fatal: '官網回應 HTTP 500' }), '失敗：官網回應 HTTP 500');
   assert.equal(resultText({ ok: 198, total: 200, soldout: 1983, closed: 1, failed: 1 }), '198/200 家，售完 1983 項，非餐期 1 家，失敗 1 家');
+  assert.equal(resultText({ ok: 200, total: 200, soldout: 1900, couponSoldout: 3000 }), '200/200 家，售完 1900 項，優惠券售完 3000 張');
   assert.equal(codesText({ menuCodes: { total: 132, added: 2 }, coupons: { skipped: true } }), '餐點代碼 132（新 2）、優惠券今天已更新');
+});
+
+test('優惠券：合計、搜尋代碼／名稱／商品代碼；舊快照沒有優惠券', () => {
+  const d = { ...data, couponStores: 2, stores: data.stores.map((s, i) => ({ ...s, ct: i < 2 ? 950 : 0, cn: [3, 1, 0][i] })),
+    coupons: [{ code: 'TA9763', coupon: 16219, name: '夏午海味', price: 129, n: 2, stores: [0, 1] }] };
+  const s = summarize(d);
+  assert.equal(s.hasCoupons, true); assert.equal(s.ctotal, 4); assert.equal(s.cavg, 2);
+  assert.equal(summarize(data).hasCoupons, false);
+  const c = d.coupons[0];
+  assert.ok(couponMatches(c, '16219')); assert.ok(couponMatches(c, '海味')); assert.ok(couponMatches(c, 'ta976')); assert.ok(!couponMatches(c, '蛋撻'));
 });

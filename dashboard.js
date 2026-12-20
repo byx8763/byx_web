@@ -5,6 +5,13 @@ const PAGE_INFO = {
 const PMS_PAGES = ['delivery','sales','product','revenue'];
 const HR_PAGES = ['staff','health'];
 let currentPage = 'home';
+// 目前頁面記在網址的 # 後面（例如 #sales），重新整理或分享連結時會回到同一頁。
+function pageFromHash() { const page = decodeURIComponent(location.hash.slice(1)); return Object.hasOwn(PAGE_INFO, page) ? page : 'home'; }
+function syncHash() {
+  if (pageFromHash() === currentPage && (currentPage !== 'home' || !location.hash)) return;
+  history.replaceState(history.state, '', currentPage === 'home' ? location.pathname + location.search : '#' + currentPage);
+}
+window.addEventListener('hashchange', () => { if (document.body.classList.contains('signed-in')) { showPage(pageFromHash()); syncHash(); } });
 const mobileNav = window.matchMedia('(max-width: 800px)');
 
 /* ---------- 手機側欄（抽屜） ---------- */
@@ -44,6 +51,7 @@ function showPage(page) {
   $('staffPage').hidden = page !== 'staff'; $('accountsPage').hidden = page !== 'accounts'; $('loginsPage').hidden = page !== 'logins'; $('hrSwitch').hidden = !HR_PAGES.includes(page);
   $('add').hidden = !HR_PAGES.includes(page);
   currentPage = page;
+  syncHash();
   const [title, crumb] = PAGE_INFO[page];
   $('pageTitle').textContent = page === 'home' ? homeGreeting() : title; $('pageCrumb').textContent = crumb; $('mTitle').textContent = title;
   document.title = `${title}｜管理平台`;

@@ -1,5 +1,5 @@
 /* 餐廳資料：門市店號、名稱、地址與營業時間（資料來源：肯德基官網，見 restaurants/stores.json）。
-   管理員在資料中心設定 Google Places API 後，後端定時更新的營業時間、電話、評分與評論數會覆蓋 stores.json 的值。 */
+   營業時間由後端每天 05:00 從官網更新；管理員設定 Google Places API 後，後端定時更新的電話、評分與評論數會覆蓋 stores.json 的值。 */
 (() => {
   const DAYS = ['一','二','三','四','五','六','日'];
   const filters = new Set();

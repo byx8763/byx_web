@@ -1,4 +1,4 @@
-/* 分店資料更新（管理員）：設定 Google Places API 金鑰與更新頻率，後端定時更新「餐廳資料」的營業時間、電話、評分與評論數。
+/* 分店資料更新（管理員）：設定 Google Places API 金鑰與更新頻率，後端定時更新「餐廳資料」的電話、評分與評論數（營業時間改由官網每天更新）。
    金鑰只送到 Azure 後端加密保存，畫面上只顯示末 4 碼。 */
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LABEL = { 6: '每 6 小時', 12: '每 12 小時', 24: '每天', 72: '每 3 天', 168: '每週', 336: '每兩週', 720: '每 30 天' };
@@ -10,7 +10,7 @@ export function createPlacesPage({ call, view, head, isAlive, extra }) {
   let s = null, filter = 'problem';
 
   async function load() {
-    head('管理', '分店資料更新', '用 Google Places API 定時更新「餐廳資料」的營業時間、電話、評分與評論數');
+    head('管理', '分店資料更新', '用 Google Places API 定時更新「餐廳資料」的電話、評分與評論數；營業時間改由肯德基官網每天更新');
     s = await call('settings');
     if (!isAlive()) return;
     render();

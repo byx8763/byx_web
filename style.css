@@ -372,3 +372,14 @@ svg.store-icon{display:none}
 
 /* 登入後確認可瀏覽頁面之前，先不顯示受權限控管的選單、捷徑與卡片，避免閃一下才消失。 */
 body:not(.access-ready) [data-page="staff"]:not(section),body:not(.access-ready) [data-go="staff"],body:not(.access-ready) [data-page="health"]:not(section),body:not(.access-ready) [data-go="health"],body:not(.access-ready) [data-page="coupons"]:not(section),body:not(.access-ready) [data-go="coupons"],body:not(.access-ready) [data-page="restaurants"]:not(section),body:not(.access-ready) [data-go="restaurants"],body:not(.access-ready) [data-page="delivery"]:not(section),body:not(.access-ready) [data-go="delivery"],body:not(.access-ready) [data-page="sales"]:not(section),body:not(.access-ready) [data-go="sales"],body:not(.access-ready) [data-page="product"]:not(section),body:not(.access-ready) [data-go="product"],body:not(.access-ready) [data-page="revenue"]:not(section),body:not(.access-ready) [data-go="revenue"],body:not(.access-ready) .pms-menu-label,body:not(.access-ready) [data-tab-group],body:not(.access-ready) .home-grid>section:first-child{display:none!important}
+
+/* 字級比照資料中心：側欄沿用改版前的字級和圖示尺寸，整體以 16px 為基準並把 Master UI 的字級放大約 15%。
+   PMS 看板（pms/master.css）也讀這些變數，所以字級會一起放大。 */
+.brand{font-size:1.15rem;font-weight:800;padding:6px 8px 12px}
+.side .mk{width:30px;height:30px}.side .mk .icon{width:17px;height:17px}
+.side .nav-label{font-size:.72rem;font-weight:700;letter-spacing:1px;padding:16px 12px 6px}
+.side .pms-menu-label{margin-top:0}
+.side .nav-item{font-size:.93rem;gap:12px;padding:9px 12px;min-height:auto}
+.side .nav-item .icon{width:18px;height:18px}
+.side .nav-item[aria-current=page]{font-weight:700}
+:root{font-size:16px;--font-size-micro:.75rem;--font-size-label:.77rem;--font-size-caption:.81rem;--font-size-meta:.83rem;--font-size-secondary:.87rem;--font-size-control:.9rem;--font-size-body:.94rem;--font-size-title:1.03rem}

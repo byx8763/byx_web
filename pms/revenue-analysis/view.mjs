@@ -1,75 +1,68 @@
 // 營業額分析：讀取 Azure 定時抓取並存進資料庫的營業額（打烊前 1 小時、打烊前 30 分鐘、打烊前 3 到 1 分鐘之間隨機、打烊後 1 到 10 分鐘之間隨機、外送平台打烊後 15 分鐘）。
 // 與「銷售報表」分開；這頁不直接問 PMS。
+// 版面樣式；顏色、字級、按鈕和輸入框的外觀在 ../master.css（跟著管理平台的 Master UI 主題）。
 const CSS = `
-:host{display:block;font-family:"Segoe UI","Microsoft JhengHei",sans-serif;color:#17313b;font-size:16px;min-width:0}
-*{box-sizing:border-box}
-h2{font-size:19px;margin:0}h3{font-size:16px;margin:18px 0 10px}
-p{color:#526d77;line-height:1.7;margin:8px 0}
-.panel{background:#fff;border:1px solid #d9e4e7;border-radius:14px;padding:22px;margin-top:20px}
-.panel:first-child{margin-top:0}
-.head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
-.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-label{font-size:14px;font-weight:600;color:#46616c}
-input,select,button{font:inherit;min-height:42px;border-radius:8px;padding:8px 12px}
-input,select{border:1px solid #b9cdd3;background:#fff;color:#17313b}
-button{cursor:pointer;border:0;background:#087e70;color:#fff;font-weight:600}
-button:hover{background:#05685c}button:disabled{opacity:.5;cursor:wait}
-button.secondary{background:#e8f2f2;color:#175a5a}button.secondary:hover{background:#d6e8e9}
-button.danger{background:#fff0eb;color:#9c3e2b}
-button.link{background:none;color:#087e70;padding:4px 6px;min-height:0;text-decoration:underline}
-:focus-visible{outline:3px solid #41b4ab;outline-offset:2px}
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
-.card{background:#fff;border:1px solid #d9e4e7;border-top:3px solid #087e70;border-radius:12px;padding:16px 18px}
-.card span{font-size:14px;color:#526d77}.card strong{display:block;font-size:26px;margin:8px 0 4px;font-variant-numeric:tabular-nums}
-.card small{color:#526d77;font-size:13px}
-.card.warn{border-top-color:#cc7044}
-.status{background:#e2f1ed;color:#165e51;padding:12px 16px;border-radius:9px;margin-top:14px;font-size:14px;line-height:1.6}
-.status.error{background:#fff0eb;color:#9c3e2b}.status:empty{display:none}
-.wrap{overflow:auto;max-height:640px;border:1px solid #e3ecef;border-radius:10px}
-table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
-th,td{padding:10px 12px;border-bottom:1px solid #e3ecef;text-align:right;font-variant-numeric:tabular-nums;vertical-align:top}
-th{position:sticky;top:0;background:#edf4f5;color:#46616c;z-index:1}
+h2{margin:0}h3{margin:16px 0 8px}
+p{line-height:1.7;margin:8px 0}
+.panel{padding:20px;margin-top:18px}
+section.panel:first-of-type{margin-top:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tools label{font-weight:400;color:var(--color-text-muted)}
+.note,.hint{font-size:var(--font-size-secondary)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.card{padding:14px 18px;background:var(--color-surface-inset);box-shadow:none}
+.card.warn strong{color:color-mix(in oklch,var(--color-warning) 75%,var(--color-text-strong))}
+.card span{font-size:var(--font-size-secondary);color:var(--color-text-muted)}
+.card strong{display:block;font-size:1.6rem;font-weight:600;margin:6px 0 2px;font-variant-numeric:tabular-nums;line-height:1.25}
+.card small{color:var(--color-text-muted)}
+.status{padding:10px 14px;margin-top:12px;font-size:var(--font-size-secondary);line-height:1.6}
+.status:empty{display:none}
+.wrap{overflow:auto;max-height:640px}
+table{width:100%;white-space:nowrap}
+th,td{padding:9px 12px;text-align:right;font-variant-numeric:tabular-nums;vertical-align:top}
+th{position:sticky;top:0;z-index:1}
 th:first-child,td:first-child,td.left,th.left{text-align:left}
-tbody tr:hover{background:#f5faf9}tr.picked{background:#eaf5f2}
-.name{display:block;color:#526d77;font-size:12px;margin-top:2px}
-.badge{display:inline-block;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
-.ok{background:#e2f1ed;color:#165e51}.no{background:#fde8e3;color:#9c3e2b}.clr{background:#e8eefc;color:#33508f}
-.wait{background:#f1f3f4;color:#5b6b72}.retry{background:#fff4dc;color:#8a5a00}.zero{background:#f1f3f4;color:#5b6b72}
-.special{background:#fff4dc;color:#8a5a00}
-.cell small{display:block;color:#647c87;font-size:12px;margin-top:3px}
-.empty{text-align:center!important;color:#526d77;padding:36px!important}
-.negative{color:#b04c36}.positive{color:#087660}
-details.admin{margin-top:20px}
-details.admin>summary{cursor:pointer;font-weight:700;font-size:18px;padding:16px 22px;background:#fff;border:1px solid #d9e4e7;border-radius:14px;list-style:none}
+tr.picked>td{background:color-mix(in oklch,var(--color-surface-inverse) 7%,transparent)}
+.name{display:block;color:var(--color-text-muted);font-size:var(--font-size-caption);margin-top:2px}
+.badge{min-height:1.25rem}
+.badge.wait,.badge.zero{color:var(--color-text-muted)}
+.cell small{display:block;color:var(--color-text-muted);font-size:var(--font-size-caption);margin-top:3px}
+.empty{text-align:center!important;padding:32px!important}
+
+details.admin{margin-top:18px}
+details.admin>summary{cursor:pointer;font-weight:600;font-size:var(--font-size-title);color:var(--color-text-strong);padding:14px 20px;list-style:none;
+  background:linear-gradient(180deg,var(--color-surface-raised),var(--color-surface-raised-low)) var(--color-surface-raised-low);border-radius:calc(var(--radius-surface) * var(--corner-scale,1));box-shadow:var(--shadow-lifted,var(--shadow-flat))}
 details.admin>summary::-webkit-details-marker{display:none}
-details.admin>summary:after{content:'展開';float:right;font-size:14px;color:#087e70;font-weight:600}
+details.admin>summary:after{content:'展開';float:right;font-size:var(--font-size-secondary);color:var(--color-text-muted);font-weight:500}
 details.admin[open]>summary:after{content:'收合'}
-.picker{max-height:320px;overflow:auto;border:1px solid #d9e4e7;border-radius:8px;margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
-.picker label{display:flex;gap:8px;align-items:center;font-weight:400;color:#17313b;padding:8px 12px;border-bottom:1px solid #eff3f4}
-.picker input{min-height:18px;width:18px;accent-color:#087e70}
+.picker{max-height:320px;overflow:auto;border-radius:12px;box-shadow:inset 0 0 0 1px var(--color-line-divider);margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.picker label{display:flex;gap:8px;align-items:center;font-weight:400;color:var(--color-text-strong);padding:8px 12px;border-bottom:1px solid var(--color-line-divider)}
 .form{display:grid;grid-template-columns:repeat(6,auto);gap:10px;align-items:end;justify-content:start}
 .form label{display:flex;flex-direction:column;gap:6px}
-.form .check{flex-direction:row;align-items:center;min-height:42px}
-.form .check input{min-height:18px;width:18px}
-.note{font-size:14px}
+.form .check{flex-direction:row;align-items:center;gap:8px;min-height:2.375rem}
+
+/* 欄位設定選單 */
 details.cols{position:relative}
-details.cols>summary{cursor:pointer;list-style:none;background:#e8f2f2;color:#175a5a;font-weight:600;border-radius:8px;padding:9px 14px;font-size:15px}
+details.cols>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;min-height:2.375rem;padding:0 14px;border-radius:calc(var(--radius-control) * var(--corner-scale,1));
+  background:linear-gradient(180deg,var(--color-surface-raised),var(--color-surface-raised-low)) var(--color-surface-raised-low);box-shadow:var(--shadow-raised);color:var(--color-text-strong);font-size:var(--font-size-control);font-weight:var(--font-weight-control,500)}
 details.cols>summary::-webkit-details-marker{display:none}
-details.cols .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;background:#fff;border:1px solid #d9e4e7;border-radius:10px;box-shadow:0 8px 24px rgba(23,49,59,.14);padding:14px;width:300px}
-details.cols .hint{font-size:13px;margin:0 0 8px}
-#f-count{font-size:13px;color:#526d77}
+details.cols[open]>summary{background:var(--color-surface-inset);box-shadow:var(--shadow-pressed)}
+details.cols .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;background:var(--color-surface-floating);border-radius:14px;box-shadow:var(--shadow-overlay,var(--shadow-floating));padding:14px;width:300px}
+details.cols .hint{font-size:var(--font-size-caption);margin:0 0 8px}
+#f-count{font-size:var(--font-size-caption);color:var(--color-text-muted)}
 #col-list{display:grid;gap:2px;margin-bottom:10px;max-height:360px;overflow:auto}
-.col-item{display:flex;justify-content:space-between;align-items:center;border-radius:6px;padding:0 4px}
-.col-item[draggable=true]{cursor:grab}.col-item:hover{background:#f2f7f7}
-.col-item .move button{padding:2px 6px;text-decoration:none;font-size:12px}.col-item .move button:disabled{opacity:.25;cursor:default}
-#col-list label{display:flex;gap:6px;align-items:center;font-weight:400;color:#17313b;padding:4px 0}
-#col-list input{min-height:16px;width:16px;accent-color:#087e70}
+.col-item{display:flex;justify-content:space-between;align-items:center;border-radius:8px;padding:0 4px}
+.col-item[draggable=true]{cursor:grab}.col-item:hover{background:var(--color-surface-inset)}
+.col-item .move button{min-height:1.75rem;padding:2px 6px;text-decoration:none;font-size:var(--font-size-caption)}.col-item .move button:disabled{opacity:.25}
+#col-list label{display:flex;gap:6px;align-items:center;font-weight:400;padding:4px 0}
 #store-table th{position:sticky}
 .grip{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:2}
-.grip:hover,.grip.on{background:rgba(8,126,112,.35)}
+.grip:hover,.grip.on{background:color-mix(in oklch,var(--color-text-strong) 30%,transparent)}
 #store-table td.sized,#store-table th.sized{white-space:normal;overflow:hidden;text-overflow:ellipsis}
+
 @media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.form{grid-template-columns:1fr 1fr}}
-@media(max-width:560px){.panel{padding:16px}.card strong{font-size:22px}.form{grid-template-columns:1fr}.tools{width:100%}.tools input[type=date]{flex:1}}
+@media(max-width:560px){.panel{padding:16px}.card strong{font-size:1.3rem}.form{grid-template-columns:1fr}.tools{width:100%}.tools input[type=date]{flex:1}}
 `;
 
 // 總營業額暫時不顯示（計算保留，改成 true 就會回來）。
@@ -95,7 +88,7 @@ export async function mount(ctx) {
   <section class="panel">
     <div class="head"><h2>每日營業額</h2>
       <div class="tools"><label for="day">日期</label><button id="prev" class="secondary" type="button" aria-label="前一天">‹</button><input id="day" type="date"><button id="next" class="secondary" type="button" aria-label="後一天">›</button>
-      <button id="refresh-now" type="button" hidden title="馬上從 PMS 抓一次所有已勾選的門市">立即更新</button><button id="reload" class="secondary" type="button" title="重新讀取已存的資料">重新載入</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
+      <button id="refresh-now" class="primary" type="button" hidden title="馬上從 PMS 抓一次所有已勾選的門市">立即更新</button><button id="reload" class="secondary" type="button" title="重新讀取已存的資料">重新載入</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
     <p class="note">每家店每天由系統自動抓：打烊前 1 小時、打烊前 30 分鐘各一次（「前1小時」「前30分」欄），打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；前一天打烊前、打烊後都顯示已清機的店，隔天會在打烊前那次之前 15 分鐘再多抓一次（「提早」欄）；外送平台（Foodpanda、Uber Eats）在打烊後 15 分鐘抓一次當天訂單，只算未取消的單量與金額${SHOW_TOTAL ? '，總營業額 = 營業額 + 外送營業額' : ''}（新竹湖口餐廳沒有外送）；管理員需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍沒成功顯示「失敗」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
     <div id="status" class="status" role="status" aria-live="polite">載入中…</div>
     <div id="cards" class="cards"></div>
@@ -115,7 +108,7 @@ export async function mount(ctx) {
   </section>
   <section class="panel">
     <div class="head"><h2>期間彙總</h2>
-      <div class="tools"><label for="from">從</label><input id="from" type="date"><label for="to">到</label><input id="to" type="date"><button id="range-go" type="button">查詢</button>
+      <div class="tools"><label for="from">從</label><input id="from" type="date"><label for="to">到</label><input id="to" type="date"><button id="range-go" class="primary" type="button">查詢</button>
       <button id="export-range" class="secondary" type="button" disabled>匯出每日 CSV</button><button id="export-range-hours" class="secondary" type="button" disabled>匯出每小時 CSV</button></div></div>
     <p class="note">最多 93 天，只計算已存進資料庫的日子。</p>
     <div id="range-status" class="status" role="status" aria-live="polite"></div>
@@ -390,13 +383,13 @@ export async function mount(ctx) {
   /* ---------- 管理設定（只有管理員） ---------- */
   function mountAdmin() {
     $('admin').innerHTML = `<details class="admin"><summary>管理設定</summary>
-    <section class="panel"><div class="head"><h2>抓取門市</h2><div class="tools"><input id="store-search" placeholder="搜尋店號或名稱" aria-label="搜尋店號或名稱"><button id="pick-all" class="secondary" type="button">全選</button><button id="pick-none" class="secondary" type="button">全不選</button><button id="save-stores" type="button">儲存</button></div></div>
+    <section class="panel"><div class="head"><h2>抓取門市</h2><div class="tools"><input id="store-search" placeholder="搜尋店號或名稱" aria-label="搜尋店號或名稱"><button id="pick-all" class="secondary" type="button">全選</button><button id="pick-none" class="secondary" type="button">全不選</button><button id="save-stores" class="primary" type="button">儲存</button></div></div>
       <p class="note">勾選的門市才會被抓取。新勾選的店從下一個抓取時間開始；今天已經過的抓取時間不會補抓。</p><div id="store-status" class="status" role="status" aria-live="polite"></div><div id="store-picker" class="picker"></div></section>
     <section class="panel"><div class="head"><h2>特殊營業時間</h2></div>
       <p class="note">設定某店某天的營業時間或公休，優先於每週固定時間。公休當天不抓取。</p>
       <form id="override-form" class="form"><label>門市<select id="o-store" required></select></label><label>日期<input id="o-day" type="date" required></label>
         <label class="check"><input id="o-closed" type="checkbox"> 公休</label><label>開店<input id="o-open" type="time" value="10:00"></label><label>打烊<input id="o-close" type="time" value="22:00"></label>
-        <label>備註<input id="o-note" maxlength="200" placeholder="例如：除夕提早打烊"></label><button type="submit">加入</button></form>
+        <label>備註<input id="o-note" maxlength="200" placeholder="例如：除夕提早打烊"></label><button class="primary" type="submit">加入</button></form>
       <p class="note">打烊時間是 24:00 的請填 00:00。</p>
       <div id="override-status" class="status" role="status" aria-live="polite"></div>
       <div class="wrap"><table><thead><tr><th>日期</th><th class="left">門市</th><th class="left">營業時間</th><th class="left">備註</th><th></th></tr></thead><tbody id="overrides"></tbody></table></div></section>

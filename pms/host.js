@@ -11,8 +11,11 @@
   document.querySelector('#sidebar nav').append(group);
   const shortcuts = document.querySelector('.shortcut-grid');
   if(shortcuts) shortcuts.insertAdjacentHTML('beforeend',Object.entries(pages).map(([key,[title,description]])=>`<button class="shortcut" data-go="${key}"><strong>${icon(key)}${title}</strong><span>${description}</span></button>`).join(''));
-  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=mui20261219',document.currentScript.src).href; document.head.append(style);
+  const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=mui20261220',document.currentScript.src).href; document.head.append(style);
   const base = new URL('.',document.currentScript.src);
+  // 看板在 shadow DOM 裡，Master UI 的元件 class 進不去；master.css 用繼承進來的 Master UI 變數做出同樣的外觀，載入一次後各看板共用。
+  let sharedSheet=null;
+  const masterSheet=()=>sharedSheet??=fetch(new URL('master.css?v=mui20261220',base)).then(response=>{if(!response.ok)throw Error();return response.text();}).then(text=>{const sheet=new CSSStyleSheet();sheet.replaceSync(text);return sheet;}).catch(()=>{sharedSheet=null;return null;});
   let activeContext=null,viewGeneration=0;
   const dispose=()=>{viewGeneration++;activeContext?.dispose();activeContext=null;section.replaceChildren();};
   window.addEventListener('beforeunload',event=>{if(activeContext?.hasUnsaved()){event.preventDefault();event.returnValue='';}});
@@ -39,11 +42,11 @@
       dispose();section.dataset.page=page;const current=viewGeneration;
       const loading=document.createElement('p');loading.setAttribute('role','status');loading.textContent='正在載入'+pages[page][0]+'…';section.append(loading);
       try{
-        const [{createContext},view]=await Promise.all([import(new URL('runtime.mjs?v=revenue20261204',base)),import(new URL(pages[page][2]+'/view.mjs?v=refreshadmin20261214',base))]);
+        const [{createContext},view,sheet]=await Promise.all([import(new URL('runtime.mjs?v=revenue20261204',base)),import(new URL(pages[page][2]+'/view.mjs?v=mui20261220',base)),masterSheet()]);
         if(current!==viewGeneration)return;
         const element=document.createElement('div');element.className='pms-view';
         // Native same-document components isolate styles and IDs without a nested document.
-        const root=element.attachShadow({mode:'open'});window.TableSort?.watch(root);section.replaceChildren(element);activeContext=createContext(root,window.PMSHost);
+        const root=element.attachShadow({mode:'open'});if(sheet)root.adoptedStyleSheets=[sheet];window.TableSort?.watch(root);section.replaceChildren(element);activeContext=createContext(root,window.PMSHost);
         await view.mount(activeContext);
       }catch(error){if(current!==viewGeneration)return;activeContext?.dispose();activeContext=null;section.replaceChildren();const message=document.createElement('p');message.setAttribute('role','alert');message.textContent='無法載入看板：'+error.message;const retry=document.createElement('button');retry.textContent='重試';retry.className='btn';retry.onclick=()=>{delete section.dataset.page;window.PMSHost.showPage(page);};section.append(message,retry);}
     },

@@ -1,0 +1,88 @@
+/* PMS 看板共用樣式：四個看板都在 shadow DOM 裡，Master UI 的元件 class 進不去，
+   但色票、字級、圓角、陰影這些 CSS 變數會從管理平台的 :root 繼承進來，所以淺色、深色會跟著主題切換。
+   這裡用同一套變數把原生的按鈕、輸入框、表格、卡片做成和 Master UI 一樣的外觀；
+   各看板 view.mjs 裡的 <style> 只放版面。放在 @layer pms，看板自己的樣式一定比這裡優先。 */
+@layer pms{
+:host{display:block;min-width:0;color:var(--color-text-body);font-family:var(--font-family-sans),"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif;font-size:var(--font-size-body);line-height:1.55;font-synthesis:none;background:transparent}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+h1,h2,h3{color:var(--color-text-strong);font-weight:600;letter-spacing:0}
+h1{font-size:1.5rem}h2{font-size:1.05rem}h3{font-size:var(--font-size-title)}
+p{color:var(--color-text-body)}
+strong,b{color:var(--color-text-strong);font-weight:600}
+small{font-size:var(--font-size-caption)}
+a{color:var(--color-text-strong);text-decoration-color:var(--color-line-mark);text-underline-offset:3px}
+label{color:var(--color-text-strong);font-size:var(--font-size-secondary);font-weight:500}
+hr{border:0;border-top:1px solid var(--color-line-divider)}
+:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+
+/* 按鈕：預設是 Master UI 的一般按鈕，.primary 是墨色主要按鈕，.link 是文字按鈕 */
+button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.375rem;max-width:100%;margin:0;padding:.1875rem 1rem;border:0;
+  border-radius:calc(var(--radius-control) * var(--corner-scale,1));background:linear-gradient(180deg,var(--color-surface-raised),var(--color-surface-raised-low)) var(--color-surface-raised-low);
+  color:var(--color-text-strong);box-shadow:var(--shadow-raised);font:var(--font-weight-control,500) var(--font-size-control)/1.2 var(--font-family-sans),"PingFang TC","Microsoft JhengHei",sans-serif;
+  text-align:center;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:box-shadow var(--duration-quick,.16s),translate var(--duration-quick,.16s)}
+@media(hover:hover){button:hover:not(:disabled){translate:0 calc(-1 * var(--lift,.5px));box-shadow:var(--shadow-raised-hover,var(--shadow-raised))}}
+button:active:not(:disabled){translate:0 var(--lift,.5px);background:var(--color-surface-inset);box-shadow:var(--shadow-pressed)}
+button:disabled{background:var(--color-surface-inset);color:var(--color-text-disabled);box-shadow:var(--shadow-flat);cursor:not-allowed}
+button.primary{color:var(--color-text-inverse);background:linear-gradient(180deg,var(--color-ink-high),var(--color-ink-low)) var(--color-ink-low);box-shadow:var(--shadow-ink)}
+@media(hover:hover){button.primary:hover:not(:disabled){background:linear-gradient(180deg,var(--color-ink-high-hover,var(--color-ink-high)),var(--color-ink-low-hover,var(--color-ink-low))) var(--color-ink-low)}}
+button.primary:disabled{background:var(--color-surface-inset);color:var(--color-text-disabled);box-shadow:var(--shadow-flat)}
+button.danger{color:var(--color-danger)}
+button.link{min-height:2rem;padding:.25rem .5rem;background:none;box-shadow:none;color:var(--color-text-strong);font-size:var(--font-size-meta);text-decoration:underline;text-decoration-color:var(--color-line-mark);text-underline-offset:3px}
+@media(hover:hover){button.link:hover:not(:disabled){translate:none;background:var(--color-surface-chip);box-shadow:none}}
+button.link:disabled{background:none;box-shadow:none}
+
+/* 輸入框、下拉選單：Master UI 的凹陷輸入框 */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea{min-width:0;min-height:2.375rem;margin:0;padding:.5rem .75rem;border:0;
+  border-radius:calc(var(--radius-control) * var(--corner-scale,1));background-color:var(--color-surface-inset);color:var(--color-text-strong);box-shadow:var(--shadow-pressed);
+  font:400 var(--font-size-body)/1.45 var(--font-family-sans),"PingFang TC","Microsoft JhengHei",sans-serif;caret-color:var(--color-text-strong);transition:box-shadow var(--duration-quick,.16s),background-color var(--duration-quick,.16s)}
+input::placeholder,textarea::placeholder{color:var(--color-text-muted);opacity:1}
+select{appearance:none;padding-right:2rem;cursor:pointer;text-overflow:ellipsis;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6L7.86 10.36A.2.2 0 0 0 8.14 10.36L12.5 6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right .625rem center;background-size:14px}
+@media(hover:hover){input:not([type=checkbox]):not([type=radio]):hover:not(:focus,:disabled),select:hover:not(:focus,:disabled){background-color:var(--color-surface-inset-hover,var(--color-surface-inset))}}
+input:not([type=checkbox]):not([type=radio]):focus,select:focus,textarea:focus{outline:none;background-color:var(--color-surface-raised);box-shadow:inset 0 0 0 var(--contour-width,.5px) var(--color-line-mark),0 0 0 var(--contour-width,.5px) var(--color-line-mark),0 0 0 3.5px var(--color-focus-halo)}
+input:disabled,select:disabled{color:var(--color-text-disabled);cursor:not-allowed}
+input[type=date],input[type=time]{color-scheme:inherit;min-width:8.5rem}
+input[type=checkbox],input[type=radio]{width:16px;height:16px;min-height:0;margin:0;flex:none;accent-color:var(--color-text-strong)}
+
+/* 區塊、卡片：Master UI 的卡片（白底、細邊框、淡陰影） */
+.panel,.card,.metric,.product-group,.query,.filters,.pms-settings{background:linear-gradient(180deg,var(--color-surface-raised),var(--color-surface-raised-low)) var(--color-surface-raised-low);
+  border:0;border-radius:calc(var(--radius-surface) * var(--corner-scale,1));box-shadow:var(--shadow-lifted,var(--shadow-flat));color:var(--color-text-body)}
+.card,.metric{border-top:0}
+dialog{border:0;border-radius:calc(var(--radius-surface) * var(--corner-scale,1));background:var(--color-surface-floating);color:var(--color-text-body);box-shadow:var(--shadow-overlay,var(--shadow-floating))}
+dialog::backdrop{background:var(--color-surface-scrim,rgba(0,0,0,.45))}
+
+/* 表格：和管理平台的表格一樣，標題小字灰色、細分隔線 */
+table{border-collapse:collapse;font-size:var(--font-size-secondary);color:var(--color-text-body)}
+th{background:var(--color-surface-raised);color:var(--color-text-muted);font-size:var(--font-size-meta);font-weight:500;border-bottom:1px solid var(--color-line-strong,var(--color-line-divider))}
+td{border-bottom:1px solid var(--color-line-divider)}
+td strong{color:var(--color-text-strong)}
+tbody tr:hover>td{background:color-mix(in oklch,var(--color-surface-chip) 60%,transparent)}
+.empty{color:var(--color-text-muted)}
+.muted,.hint,.note,.context,.meta,.selection{color:var(--color-text-muted)}
+
+/* 狀態訊息：一般是淡底，錯誤是紅色淡底 */
+.status,.notice{border-radius:10px;background:var(--color-surface-inset);color:var(--color-text-body);box-shadow:inset 0 0 0 1px var(--color-line-divider)}
+.status.error,.notice.error{background:color-mix(in oklch,var(--color-danger) 10%,var(--color-surface-raised));color:var(--color-danger);box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--color-danger) 30%,transparent)}
+
+/* 標籤：成功、警告、失敗、資訊、中性 */
+.badge,.tag{display:inline-flex;align-items:center;min-height:1.375rem;padding:0 .5rem;border-radius:calc(var(--radius-chip) * var(--corner-scale,1));background:var(--color-surface-chip);color:var(--color-text-body);
+  box-shadow:inset 0 0 0 var(--contour-width,.5px) var(--color-line-contour);font-size:var(--font-size-label);font-weight:var(--font-weight-control,500);white-space:nowrap;font-variant-numeric:tabular-nums}
+:is(.badge,.tag).ok{background:color-mix(in oklch,var(--color-success) 12%,transparent);color:var(--color-success);box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--color-success) 28%,transparent)}
+:is(.badge,.tag):is(.no,.cancelled){background:color-mix(in oklch,var(--color-danger) 11%,transparent);color:var(--color-danger);box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--color-danger) 28%,transparent)}
+:is(.badge,.tag):is(.retry,.special,.pending){background:color-mix(in oklch,var(--color-warning) 14%,transparent);color:color-mix(in oklch,var(--color-warning) 70%,var(--color-text-strong));box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--color-warning) 32%,transparent)}
+:is(.badge,.tag).clr{background:color-mix(in oklch,var(--color-info) 11%,transparent);color:var(--color-info);box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--color-info) 28%,transparent)}
+.positive,.up{color:var(--color-success)}.negative,.down{color:var(--color-danger)}
+
+/* 帳號設定列（自動儲存狀態） */
+.pms-settings{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;margin-bottom:16px;font-size:var(--font-size-secondary)}
+.pms-settings strong{color:var(--color-text-strong)}
+.pms-settings span{color:var(--color-text-muted)}
+
+/* 整合進管理平台後，原本獨立網頁的頁首和大標題都不顯示 */
+header,#app>header{display:none!important}
+.pms-content,.compare-main{max-width:none;margin:0;padding:0}
+.pms-content>h1,.pms-content>.eyebrow,.pms-content>h1+p{display:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+}

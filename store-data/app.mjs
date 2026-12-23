@@ -368,7 +368,6 @@ function csv(name, header, rows) {
 // 長條圖：Master UI 的圖表（滑過或點一下長條會顯示當天數字，也能用方向鍵逐一切換）。
 const chartBox = (id, height = '13rem') => `<figure class="chart" id="${id}" style="--chart-height:${height}"></figure>`;
 function drawChart(id, cfg) { const el = $(id); if (el) chartCore(el, { locale: 'zh-TW', legendLabel: '圖例', toggle: false, ...cfg }); }
-const PALETTE = ['red', 'pink', 'amber', 'teal', 'stone', 'sky'];
 
 /* ---------- 銷售資料（最終營業額） ---------- */
 const PERIOD_NAME = { Breakfast: '早餐', Lunch: '午餐', Tea: '下午茶', Dinner: '晚餐', 'Late Dinner': '宵夜' };

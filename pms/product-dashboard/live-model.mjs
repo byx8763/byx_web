@@ -6,4 +6,3 @@ export function groupCooking(forecasts,records,products,date,manualKeys=new Set(
  for(const r of records){if(r.isLoss===true||hidden(r))continue;const id=String(r.fsId);if(!groups.has(id))groups.set(id,{id,name:cookingName(r,names,products),forecast:null,records:[]});groups.get(id).records.push(r);}
  return [...groups.values()].map(g=>({...g,records:g.records.sort((a,b)=>String(b.startCookTime||'').localeCompare(String(a.startCookTime||'')))})).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
 }
-export function sumForecast(groups,key){const values=groups.map(g=>g.forecast?.[key]).filter(v=>typeof v==='number'&&Number.isFinite(v));return values.length?values.reduce((a,b)=>a+b,0):null;}

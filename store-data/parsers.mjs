@@ -167,7 +167,7 @@ const DELIVERY_COLUMNS = {
   'Quote Time': 'quote_minutes', '付款方式': 'payment', '配送費': 'delivery_fee', '餐點金額': 'meal_amount', '結算金額': 'settle_amount', '距離': 'distance_km',
   '外送員的服務': 'service_rating', '外送員的速度': 'speed_rating', 'D7': 'd7', 'D25': 'd25', '顧客詳細地址': 'address_detail',
 };
-export const DELIVERY_DROPPED = ['員工編號', '外送員', '分享', '手機編號', '門市留言', '顧客電話', '顧客地址'];
+// 刻意不匯入的欄位（個資）：員工編號、外送員、分享、手機編號、門市留言、顧客電話、顧客地址。
 const ORDER_ID = /^(TW[A-Z]\d{3})-(\d{4})(\d{2})(\d{2})-(\d{3}-\d{4})$/;
 
 export function parseDelivery(rows, fileName = '') {

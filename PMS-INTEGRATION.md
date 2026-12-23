@@ -30,8 +30,8 @@
 
 部署使用既有 Supabase 專案及 Azure Functions，不建立 Azure 資料庫。啟用順序如下：
 
-1. 在既有 Supabase 專案執行 `pms-settings.sql`，新增 `public.pms_settings`。SQL 不修改員工資料；已包含 RLS 及 authenticated 權限。
-2. 部署共用 Azure API，包含 `src/pms.mjs`、`src/pms-auth.js`、`src/pms-stores.json`、`src/index.js`、`src/supabase-employees.js`。兩版前端皆呼叫此 API；不需另外部署 Supabase Edge Function。`supabase/functions/pms/` 保留為可選的獨立服務原始碼，目前前端未使用。
+1. 在既有 Supabase 專案執行 `supabase/migrations/20261129000000_pms_settings.sql`，新增 `public.pms_settings`。SQL 不修改員工資料；已包含 RLS 及 authenticated 權限。
+2. 部署共用 Azure API，包含 `src/pms.mjs`、`src/pms-stores.json`、`src/index.js`、`src/supabase-employees.js`。兩版前端皆呼叫此 API；不需另外部署 Supabase Edge Function。`supabase/functions/pms/` 保留為可選的獨立服務原始碼，目前前端未使用。
 3. 沿用既有 Key Vault 連線、資料庫 CA 與管理員 allowlist，啟用 `AzureWebJobs.pms.Disabled=false`。目前既有資料庫帳號會繞過 RLS，API 對每項設定操作都以驗證後 owner 與 profile 限制。若日後改用非 bypassrls 的專用帳號，需另設最小權限政策，不可停用 RLS。設定表的 RLS 繼續保護 Supabase Data API 直接存取。
 4. 發布靜態前端根目錄（`azure-test/` 只剩轉址頁）。Azure 的既有 CORS 必須涵蓋網站來源並允許 PUT。
 5. 分別用兩版實際帳號驗證三頁查詢、儲存、重新登入、另一台電腦還原、不同帳號隔離及登出後拒絕查詢。

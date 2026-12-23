@@ -1,7 +1,6 @@
 /* 上傳分類規則：每個上傳的檔案由上往下比對，符合第一條就用它的資料夾；都不符合時郵件放「郵件/未分類」，其他檔案照「類型／月份」。
    規則格式和 Azure 後端 onedrive.mjs 的 validRules 相同：{ name, enabled, match: 'all'|'any', conds: [{ field, op, value }], folder }。
    比對的對象是 { name, size, type, msg }：msg 是解析過的郵件（只有 .msg 才有），郵件條件遇到其他檔案一律不符合。 */
-export const MAIL_ROOT = '郵件';
 export const UNSORTED = '郵件/未分類';
 export const FILE_FIELDS = ['name', 'type', 'ext', 'size'];
 export const FIELDS = {

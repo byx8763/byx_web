@@ -4,6 +4,7 @@
    - Azure（公司登入）：共用管理平台的 MSAL 登入（同一分頁的 sessionStorage），經由 Azure 後端的 store-data API 讀寫。 */
 import { readSheet } from './sheets.mjs?v=20261218d';
 import { parseAny, dateRange } from './parsers.mjs?v=20261218d';
+import { channelTotals } from './channels.mjs?v=20261223a';
 import { dataTable } from './table.mjs?v=20261218d';
 import { createOneDrivePage } from './onedrive.mjs?v=20261218d';
 import { createRulesPage } from './msg-rules-page.mjs?v=20261218d';
@@ -372,7 +373,6 @@ function drawChart(id, cfg) { const el = $(id); if (el) chartCore(el, { locale: 
 /* ---------- 銷售資料（最終營業額） ---------- */
 const PERIOD_NAME = { Breakfast: '早餐', Lunch: '午餐', Tea: '下午茶', Dinner: '晚餐', 'Late Dinner': '宵夜' };
 const tidy = s => String(s).replace(/^\d+-/, '');
-const COLORS = ['#c8102e', '#e08a8f', '#c9a27a', '#6c8f84', '#8a7f7d', '#d9b8b5'];
 async function salesPage(p, alive) {
   const last = latest('sales');
   head('銷售資料', '銷售資料', '');
@@ -396,7 +396,7 @@ async function salesPage(p, alive) {
   const rangeTxt = one ? `${md(to)}（${wd(to)}）` : `${md(from)} – ${md(to)} · ${inRange.length} 天`;
   const chart = daily.filter(r => r.biz_date > addDays(to, -35));
   const agg = (rows, key) => { const m = new Map(); for (const r of rows) { const g = m.get(r[key]) || { name: r[key], sales: 0, tc: 0 }; g.sales += r.sales || 0; g.tc += r.tc || 0; m.set(r[key], g); } return [...m.values()].sort((a, b) => String(a.name).localeCompare(String(b.name))); };
-  const ch = agg(chan, 'channel'), pe = agg(per, 'period');
+  const ch = channelTotals(chan, to), pe = agg(per, 'period');
   const chTot = sum(ch, x => x.sales), peMax = Math.max(1, ...pe.map(x => x.sales));
   const chNames = ch.map(x => x.name);
   const chByDay = {}; for (const r of chan) (chByDay[r.biz_date] ||= {})[r.channel] = r.sales;
@@ -412,7 +412,7 @@ async function salesPage(p, alive) {
     ${chartBox('salesChart', '15rem')}</div>
   <div class="grid2 even">
     <div class="card"><div class="sec-head"><div><h2>依通路</h2><p class="muted">${rangeTxt}</p></div><div class="tools" id="chTools"></div></div>
-      <div class="bar" style="height:14px;margin:14px 0 6px">${ch.map((x, i) => `<b style="width:${chTot ? x.sales / chTot * 100 : 0}%;background:${COLORS[i % 6]}"></b>`).join('')}</div>
+      <div class="bar" style="height:14px;margin:14px 0 6px">${ch.map(x => `<b style="width:${chTot ? x.sales / chTot * 100 : 0}%;background:${x.color}"></b>`).join('')}</div>
       <div class="table-wrap" id="chTable"></div></div>
     <div class="card"><h2>依時段</h2><p class="muted">${rangeTxt}</p><div style="margin-top:12px">
       ${pe.map(x => `<div class="prow"><span>${esc(PERIOD_NAME[tidy(x.name)] || tidy(x.name))}</span><meter class="meter" min="0" max="${peMax}" value="${x.sales}">${fmt(x.sales)}</meter><span class="num">${fmt(x.sales)}</span><span class="num dim">${fmt(x.tc)} 單</span></div>`).join('') || '<p class="dim">這段期間沒有時段資料</p>'}
@@ -420,7 +420,6 @@ async function salesPage(p, alive) {
   </div>
   <div class="card"><div class="sec-head"><div><h2>每日明細</h2><p class="muted">三份報表依日期合併顯示，新的在上 · 點欄位標題可排序</p></div><div class="tools" id="sdTools"><button class="btn btn-sm" id="csvBtn">${ic('download')}匯出 CSV</button></div></div>
     <div class="table-wrap" style="margin-top:12px" id="sdTable"></div></div>`;
-  ch.forEach((x, i) => { x.color = COLORS[i % 6]; });
   const sel = r => r.biz_date >= from && r.biz_date <= to;
   drawChart('salesChart', { type: 'bar', stacked: true, label: '每日營業額（元）', labels: chart.map(r => `${md(r.biz_date)}（${wd(r.biz_date)}）`),
     curve: 'linear', format: v => '$' + fmt(v), tickFormat: v => v >= 10000 ? fmt(v / 10000, 1) + ' 萬' : fmt(v),

@@ -1,4 +1,5 @@
-/* 合併登入：優先使用 Supabase 登入；Supabase 無法回應時自動改用 Azure（Entra External ID）登入。
+/* 登入：畫面和流程與資料中心（store-data/）一致，同一張卡片提供電子郵件（Supabase）和公司登入（Azure，Entra External ID）。
+   Supabase 無法回應時只提示改用公司登入，不自動跳轉。
    兩種登入讀寫同一份 Supabase 員工資料：Supabase 版直接查詢（RLS 保護），Azure 版經由共用 Azure API。 */
 const PROJECT_URL = 'https://jalkhkwnyfwudbnukmdy.supabase.co';
 const SUPABASE_TIMEOUT_MS = 8000;
@@ -65,21 +66,11 @@ async function supabaseReachable() {
   catch { return false; }
 }
 
-/* ---------- 登入畫面切換 ---------- */
-function setLoginMode(mode, reason) {
-  $('loginForm').hidden = mode !== 'supabase';
-  $('azureLoginForm').hidden = mode !== 'azure';
-  $('loginHint').textContent = reason || (mode === 'azure' ? '前往安全登入頁面，使用你的管理系統帳號和密碼。' : '請使用你的帳號登入。');
-  $('switchLogin').textContent = mode === 'azure' ? '改用電子郵件密碼登入' : '公司登入';
-  $('switchLogin').dataset.target = mode === 'azure' ? 'supabase' : 'azure';
-}
+/* ---------- 登入畫面 ---------- */
+function loginError(message) { $('loginError').textContent = message; }
 async function azureLogin() {
   if (!identity) throw new Error('公司登入服務無法使用' + (azureInitError ? '：' + azureInitError : ''));
   await identity.loginRedirect({scopes:[window.AZURE_SITE_CONFIG.apiScope]});
-}
-async function switchToAzure(reason, redirect) {
-  setLoginMode('azure', reason);
-  if (redirect) { notice(reason + ' 正在前往公司登入頁面…'); try { await azureLogin(); } catch (e) { notice('登入失敗：' + e.message); } }
 }
 
 /* ---------- Supabase 登入 ---------- */
@@ -217,31 +208,34 @@ async function startSession() {
       if (data.session) {
         // 本機保存的登入可能已在其他裝置被撤銷；向 Supabase 確認仍有效，避免員工頁可讀但 PMS 回「未授權」。
         const check = await client.auth.getUser();
-        if (check.error && (check.error.name === 'AuthSessionMissingError' || [401,403].includes(check.error.status))) { await client.auth.signOut({scope:'local'}); notice('登入已失效，請重新登入。'); }
+        if (check.error && (check.error.name === 'AuthSessionMissingError' || [401,403].includes(check.error.status))) { await client.auth.signOut({scope:'local'}); loginError('登入已失效，請重新登入。'); }
         else { authMode='supabase'; showLoggedIn(true); await load(); return; }
       }
     }
-  } catch (e) { notice(e.message); }
+  } catch (e) { if (authMode) notice(e.message); else loginError(e.message); }
   document.body.classList.remove('auth-pending');
-  if (!authMode && (!window.supabase || !await supabaseReachable())) await switchToAzure('電子郵件登入目前無法回應，已切換為公司登入。', false);
+  if (!authMode && (!window.supabase || !await supabaseReachable())) { if (!authMode && !$('loginError').textContent) loginError('電子郵件登入目前無法回應，請改用公司登入。'); }
 }
 
 $('loginForm').addEventListener('submit', async event => {
-  event.preventDefault(); notice('');
-  const button = event.target.querySelector('button[type=submit]'); button.disabled = true;
+  event.preventDefault(); notice(''); loginError(''); $('loginBtn').disabled = true;
   try { await supabaseLogin($('email').value.trim(), $('password').value); $('password').value=''; authMode='supabase'; showLoggedIn(true); await load(); }
-  catch (e) { if (e instanceof SupabaseUnavailable) { $('password').value=''; await switchToAzure(e.message + '，已切換為公司登入。', true); } else notice('登入或讀取失敗：' + e.message); }
-  finally { button.disabled = false; }
+  catch (e) { if (authMode) notice('讀取失敗：' + e.message); else loginError(e instanceof SupabaseUnavailable ? e.message + '，請改用公司登入。' : e.message); }
+  finally { $('loginBtn').disabled = false; }
 });
-$('azureLoginForm').addEventListener('submit', async event => { event.preventDefault(); notice(''); try { await azureLogin(); } catch (e) { notice('登入失敗：' + e.message); } });
-$('switchLogin').onclick = () => { notice(''); setLoginMode($('switchLogin').dataset.target); };
+$('azureLoginBtn').addEventListener('click', async () => {
+  notice(''); loginError(''); $('azureLoginBtn').disabled = true;
+  try { await azureLogin(); } catch (e) { loginError('公司登入失敗：' + e.message); $('azureLoginBtn').disabled = false; }
+});
+// 從公司登入頁按「上一頁」回來時，瀏覽器可能直接還原離開前的畫面，要讓按鈕恢復可按。
+window.addEventListener('pageshow', event => { if (event.persisted) $('azureLoginBtn').disabled = false; });
 $('logout').onclick = async () => {
   if (!window.PMSHost.canLeave()) return;
   const mode = authMode; employees=[]; authMode=''; me={...ADMIN_ME}; window.Accounts?.applyMe(null); showLoggedIn(false);
   if (mode === 'azure' && identity) { const account=identity.getActiveAccount() || identity.getAllAccounts()[0]; await identity.logoutRedirect({account, postLogoutRedirectUri:new URL('.', window.location.href).href}); return; }
   // 只登出這個瀏覽器；預設的全域登出會讓其他裝置、分頁的登入同時失效。
   if (client) await client.auth.signOut({scope:'local'});
-  setLoginMode('supabase'); notice('已登出');
+  loginError(''); notice('已登出');
 };
 function openEditor(e) { const f=$('employeeForm'); f.reset();fillStoreSelect(f.elements.store_code,e.store_code);$('recordId').value=e.id;f.elements.name.value=e.name;f.elements.employee_number.value=e.employee_number;f.elements.age.value=currentAge(e);f.elements.labor_exam_date.value=e.labor_exam_date||'';f.elements.food_exam_date.value=e.food_exam_date||'';$('formTitle').textContent='編輯員工';$('editor').showModal(); }
 $('add').onclick=()=>{ if (currentPage==='staff') { openStaffEditor(null); return; } $('employeeForm').reset();fillStoreSelect($('employeeForm').elements.store_code,storeFilter&&storeFilter!=='none'?storeFilter:null);$('recordId').value='';$('formTitle').textContent='新增員工';$('editor').showModal(); };

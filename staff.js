@@ -76,26 +76,27 @@ function renderStaff() {
 
   $('staffHead').innerHTML = '<th>員工</th>' + (train ? '<th>職級</th>' : '') + (health ? '<th>勞工體檢</th><th>供膳體檢</th>' : '') +
     (train ? STAFF_TRAININGS.map(([code, label]) =>
-      `<th class="tc">${label}<small>${code==='orientation' ? '全員必修' : code==='las' ? '組長以上必修' : `${employees.filter(e => trainingsOf(e).includes(code)).length}/${employees.length}`}</small></th>`).join('') : '') + '<th>最後變更</th><th>操作</th>';
+      `<th class="tc">${label}<small>${code==='orientation' ? '全員必修' : code==='las' ? '組長以上必修' : `${employees.filter(e => trainingsOf(e).includes(code)).length}/${employees.length}`}</small></th>`).join('') : '') + '<th>最後變更</th><th>員工異動</th><th>操作</th>';
 
   const visible = visibleStaff();
   const rankTag = e => `<span class="rank r${STAFF_RANKS.indexOf(rankOf(e))}">${rankOf(e)}</span>`;
   const tick = (e, code, label) => `<input type="checkbox" class="tick" data-staff="${escapeText(e.id)}" data-code="${code}" aria-label="${escapeText(e.name)} ${label}"${trainingsOf(e).includes(code) ? ' checked' : ''}>`;
   const sub = e => `${escapeText(e.employee_number)}${storeLabel(e)}${health ? ` · ${currentAge(e)} 歲` : ''}`;
   const exam = (date, x) => date ? `${escapeText(date)}<small>到期：${x.text}</small><span class="status ${x.state}">${x.label}</span>` : '<span class="muted">未填寫</span>';
-  const buttons = e => `<button type="button" class="link" data-staff-edit="${escapeText(e.id)}">編輯</button>${health ? `<button type="button" class="link delete" data-staff-delete="${escapeText(e.id)}">刪除</button>` : ''}`;
+  const editButton = e => `<button type="button" class="link" data-staff-edit="${escapeText(e.id)}">編輯</button>`;
+  const moveButtons = e => `<button type="button" class="link" data-staff-transfer="${escapeText(e.id)}">調動</button>${health ? `<button type="button" class="link delete" data-staff-leave="${escapeText(e.id)}">離職</button>` : ''}`;
   const saved = e => `<span class="saved" data-saved="${escapeText(e.id)}" role="status"></span>`;
   const list = visible.map(e => ({e, miss: train ? requiredMissing(e) : [], up: formatUpdated(e.updated_at), ...examsFor(e)}));
   $('staffRows').innerHTML = list.map(({e, miss, up, labor, food}) =>
     `<tr><td><strong>${escapeText(e.name)}</strong><small>${sub(e)}</small></td>` + (train ? `<td>${rankTag(e)}</td>` : '') +
       (health ? `<td class="exam" data-sort-value="${escapeText(e.labor_exam_date || '')}">${exam(e.labor_exam_date, labor)}</td><td class="exam" data-sort-value="${escapeText(e.food_exam_date || '')}">${exam(e.food_exam_date, food)}</td>` : '') +
       (train ? STAFF_TRAININGS.map(([code, label]) => `<td class="tc${miss.includes(code) ? ' need' : ''}">${tick(e, code, label)}${miss.includes(code) ? '<span class="need-t">需完成</span>' : ''}</td>`).join('') : '') +
-      `<td class="upd">${up.date}<small>${up.time}</small></td><td class="ops">${buttons(e)}${saved(e)}</td></tr>`).join('');
+      `<td class="upd">${up.date}<small>${up.time}</small></td><td class="moves">${moveButtons(e)}</td><td>${editButton(e)}${saved(e)}</td></tr>`).join('');
   $('staffCards').innerHTML = list.map(({e, miss, up, labor, food}) =>
     `<article class="staff-card"><div class="staff-card-head"><div><strong>${escapeText(e.name)}</strong><small>${sub(e)}</small></div><div class="staff-tags">${train ? rankTag(e) : ''}${miss.map(c => `<span class="status overdue">${trainingLabel(c)}未完成</span>`).join('')}</div></div>` +
       (health ? `<div class="staff-exams"><div><b>勞工體檢</b>${exam(e.labor_exam_date, labor)}</div><div><b>供膳體檢</b>${exam(e.food_exam_date, food)}</div></div>` : '') +
       (train ? `<div class="train-grid">${STAFF_TRAININGS.map(([code, label]) => `<label class="${miss.includes(code) ? 'need' : ''}">${tick(e, code, label)}${label}</label>`).join('')}</div>` : '') +
-      `<div class="staff-card-foot"><small>最後變更 ${up.date} ${up.time}</small>${saved(e)}${buttons(e)}</div></article>`).join('');
+      `<div class="staff-card-foot"><small>最後變更 ${up.date} ${up.time}</small>${saved(e)}${moveButtons(e)}${editButton(e)}</div></article>`).join('');
   $('staffEmpty').hidden = visible.length > 0; $('staffExport').disabled = !visible.length;
 }
 
@@ -172,14 +173,49 @@ function openStaffEditor(e) {
   }
   $('staffEditor').showModal();
 }
-document.addEventListener('click', async event => {
-  const b = event.target.closest('[data-staff-edit],[data-staff-delete]'); if (!b) return;
-  const e = employees.find(x => String(x.id) === (b.dataset.staffEdit || b.dataset.staffDelete)); if (!e) return;
-  if (b.dataset.staffEdit) { openStaffEditor(e); return; }
-  if (!confirm(`確定刪除「${e.name}」？職級、訓練和體檢資料會一起刪除，無法復原。`)) return;
-  notice('');
-  try { await employeeStore.remove(e.id); await load(); } catch (err) { notice('刪除失敗：' + err.message); }
+document.addEventListener('click', event => {
+  const b = event.target.closest('[data-staff-edit],[data-staff-transfer],[data-staff-leave]'); if (!b) return;
+  const {staffEdit, staffTransfer, staffLeave} = b.dataset, id = staffEdit || staffTransfer || staffLeave;
+  const e = employees.find(x => String(x.id) === id); if (!e) return;
+  if (staffEdit) openStaffEditor(e); else if (staffTransfer) openTransfer(e); else staffLeaves(e);
 });
+
+/* ---------- 員工異動：離職（刪除資料）、調動（換所屬店，其餘資料不變） ---------- */
+async function staffLeaves(e) {
+  if (!confirm(`確定「${e.name}」（${e.employee_number}）離職？\n\n職級、訓練和體檢資料會直接刪除，無法復原。`)) return;
+  notice('');
+  try { await employeeStore.remove(e.id); await load(); notice(`${e.name} 已離職，資料已刪除。`); } catch (err) { notice('離職處理失敗：' + err.message); }
+}
+let transferring = null;
+const storeText = code => code ? storeName(code) : '未分店';
+// 管理員可調到任何店；一般帳號只能調到自己管理的店（資料庫也這樣限制）。
+const transferStores = e => (me.is_admin ? window.StoreDirectory?.codes() || [] : me.stores || []).filter(code => code !== e.store_code);
+function renderTransferStores() {
+  const term = $('transferSearch').value.trim().toLowerCase(), select = $('transferStore'), before = select.value;
+  const list = transferStores(transferring).filter(code => storeName(code).toLowerCase().includes(term));
+  select.innerHTML = `<option value="">${list.length ? '請選擇門店' : '找不到符合的店'}</option>` + list.map(c => `<option value="${escapeText(c)}">${escapeText(storeName(c))}</option>`).join('');
+  select.value = list.includes(before) ? before : list.length === 1 ? list[0] : '';
+}
+function openTransfer(e) {
+  if (!transferStores(e).length) { notice('沒有其他可以調動的店。調到不是你管理的店，請聯絡管理員處理。'); window.scrollTo(0, 0); return; }
+  transferring = e; $('transferForm').reset(); $('transferStore').innerHTML = ''; $('transferError').textContent = '';
+  $('transferWho').textContent = `${e.name}（${e.employee_number}），目前在 ${storeText(e.store_code)}`;
+  renderTransferStores(); $('transferDialog').showModal();
+}
+$('transferSearch').addEventListener('input', renderTransferStores);
+$('transferForm').addEventListener('input', () => { $('transferError').textContent = ''; });
+$('transferClose').onclick = $('transferCancel').onclick = () => $('transferDialog').close();
+$('transferForm').onsubmit = async event => {
+  event.preventDefault();
+  const e = transferring, to = $('transferStore').value;
+  $('transferError').textContent = '';
+  if (!to) { $('transferError').textContent = '請選擇要調動到哪間店。'; return; }
+  if (!confirm(`確定將「${e.name}」（${e.employee_number}）調動？\n\n從：${storeText(e.store_code)}\n到：${storeText(to)}\n\n職級、訓練和體檢資料會一起移過去。`)) return;
+  $('transferSubmit').disabled = true;
+  try { await saveStaff(e.id, {store_code: to}); $('transferDialog').close(); await load(); notice(`${e.name} 已調動到 ${storeText(to)}。`); }
+  catch (err) { $('transferError').textContent = '調動失敗：' + err.message; }
+  finally { $('transferSubmit').disabled = false; }
+};
 $('staffClose').onclick = $('staffCancel').onclick = () => $('staffEditor').close();
 $('staffForm').onsubmit = async event => {
   event.preventDefault(); notice('');

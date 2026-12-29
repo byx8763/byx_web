@@ -1,9 +1,10 @@
-/* 員工資料管理：職級與訓練紀錄。與員工體檢共用 employees 同一份資料（app.js 的 employees 陣列）。
+/* 員工資料管理：職級、訓練與體檢在同一頁（資料是 app.js 的 employees 陣列）。
+   帳號只有 staff 或 health 其中一個權限時，只顯示、儲存、匯出那一部分的欄位。
    勾選訓練即儲存；組長以上未完成 LAS、任何人未完成迎新簡介會標紅提醒並列入主畫面待處理。 */
 const STAFF_RANKS = ['服務員','訓練員','組長','襄理','副理','餐廳經理'];
 const STAFF_TRAININGS = [['orientation','迎新簡介'],['boh','BOH廚房'],['moh','MOH總配'],['foh','FOH櫃台'],['las','LAS'],['food_safety','食安複訓'],['delivery','外送']];
 const LEADER_RANKS = ['組長','襄理','副理','餐廳經理'];
-let staffRank = 'all', staffMissing = '';
+let staffRank = 'all', staffMissing = '', dueFilter = 'all';
 
 const trainingsOf = e => Array.isArray(e.trainings) ? e.trainings : [];
 const rankOf = e => STAFF_RANKS.includes(e.rank) ? e.rank : '服務員';
@@ -34,15 +35,35 @@ function mergeEmployee(id, row) {
 }
 
 /* ---------- 畫面 ---------- */
+// 目前篩選條件下的員工；畫面和匯出共用。
+function visibleStaff() {
+  const term = $('staffSearch').value.trim().toLowerCase(), train = hasPermission('staff'), health = hasPermission('health');
+  return employees.filter(e => {
+    if (!inStoreFilter(e) || !(e.name + ' ' + e.employee_number).toLowerCase().includes(term)) return false;
+    if (train && ((staffRank !== 'all' && rankOf(e) !== staffRank) || (staffMissing && trainingsOf(e).includes(staffMissing)))) return false;
+    if (!health || dueFilter === 'all') return true;
+    if (dueFilter === 'missing') return !e.labor_exam_date || !e.food_exam_date;
+    const {labor, food} = examsFor(e); return overallState(labor, food) === dueFilter;
+  });
+}
+// 從主畫面的體檢卡片或待處理進來：清掉其他篩選，人數才會和卡片一致。
+function showStaffByDue(value) {
+  dueFilter = value; staffRank = 'all'; staffMissing = ''; storeFilter = '';
+  $('staffSearch').value = ''; $('staffDue').value = value; $('staffMissing').value = '';
+  document.querySelectorAll('[data-store-filter-select]').forEach(s => { s.value = ''; });
+  renderStaff();
+}
 function renderStaff() {
   if (!$('staffPage')) return;
-  const term = $('staffSearch').value.trim().toLowerCase();
-  const leaders = employees.filter(e => LEADER_RANKS.includes(rankOf(e))).length;
+  const train = hasPermission('staff'), health = hasPermission('health');
   const newMiss = employees.filter(e => requiredMissing(e).includes('orientation'));
   const lasMiss = employees.filter(e => requiredMissing(e).includes('las'));
-  const foodMiss = employees.filter(e => !trainingsOf(e).includes('food_safety')).length;
-  $('staffTotal').textContent = employees.length; $('staffLeaders').textContent = leaders;
-  $('staffNewMiss').textContent = newMiss.length; $('staffLasMiss').textContent = lasMiss.length; $('staffFoodMiss').textContent = foodMiss;
+  const states = employees.map(e => { const {labor, food} = examsFor(e); return overallState(labor, food); });
+  $('staffTotal').textContent = employees.length;
+  $('staffLeaders').textContent = employees.filter(e => LEADER_RANKS.includes(rankOf(e))).length;
+  $('staffOverdue').textContent = states.filter(s => s === 'overdue').length; $('staffSoon').textContent = states.filter(s => s === 'soon').length;
+  $('staffNewMiss').textContent = newMiss.length; $('staffLasMiss').textContent = lasMiss.length;
+  $('staffFoodMiss').textContent = employees.filter(e => !trainingsOf(e).includes('food_safety')).length;
 
   const counts = Object.fromEntries(STAFF_RANKS.map(r => [r, employees.filter(e => rankOf(e) === r).length]));
   if (staffRank !== 'all' && !counts[staffRank]) staffRank = 'all';
@@ -51,30 +72,56 @@ function renderStaff() {
 
   const line = (text, list, withRank) => `<p><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span>${text}，尚未完成：<b>${list.map(e => escapeText(e.name) + (withRank ? `（${rankOf(e)}）` : '')).join('、')}</b></span></p>`;
   $('staffWarn').innerHTML = (newMiss.length ? line('全員必須完成迎新簡介', newMiss, false) : '') + (lasMiss.length ? line('組長以上必須完成 LAS', lasMiss, true) : '');
-  $('staffWarn').hidden = !(newMiss.length + lasMiss.length);
+  $('staffWarn').hidden = !train || !(newMiss.length + lasMiss.length);
 
-  $('staffHead').innerHTML = '<th>員工</th><th>職級</th>' + STAFF_TRAININGS.map(([code, label]) =>
-    `<th class="tc">${label}<small>${code==='orientation' ? '全員必修' : code==='las' ? '組長以上必修' : `${employees.filter(e => trainingsOf(e).includes(code)).length}/${employees.length}`}</small></th>`).join('') + '<th>最後變更</th><th>操作</th>';
+  $('staffHead').innerHTML = '<th>員工</th>' + (train ? '<th>職級</th>' : '') + (health ? '<th>勞工體檢</th><th>供膳體檢</th>' : '') +
+    (train ? STAFF_TRAININGS.map(([code, label]) =>
+      `<th class="tc">${label}<small>${code==='orientation' ? '全員必修' : code==='las' ? '組長以上必修' : `${employees.filter(e => trainingsOf(e).includes(code)).length}/${employees.length}`}</small></th>`).join('') : '') + '<th>最後變更</th><th>操作</th>';
 
-  const visible = employees.filter(e => inStoreFilter(e) && (staffRank === 'all' || rankOf(e) === staffRank) &&
-    (!staffMissing || !trainingsOf(e).includes(staffMissing)) &&
-    (e.name + ' ' + e.employee_number).toLowerCase().includes(term));
-  const rankClass = e => `rank r${STAFF_RANKS.indexOf(rankOf(e))}`;
+  const visible = visibleStaff();
+  const rankTag = e => `<span class="rank r${STAFF_RANKS.indexOf(rankOf(e))}">${rankOf(e)}</span>`;
   const tick = (e, code, label) => `<input type="checkbox" class="tick" data-staff="${escapeText(e.id)}" data-code="${code}" aria-label="${escapeText(e.name)} ${label}"${trainingsOf(e).includes(code) ? ' checked' : ''}>`;
-  $('staffRows').innerHTML = visible.map(e => {
-    const miss = requiredMissing(e), up = formatUpdated(e.updated_at);
-    return `<tr><td><strong>${escapeText(e.name)}</strong><small>${escapeText(e.employee_number)}${storeLabel(e)}</small></td><td><span class="${rankClass(e)}">${rankOf(e)}</span></td>` +
-      STAFF_TRAININGS.map(([code, label]) => `<td class="tc${miss.includes(code) ? ' need' : ''}">${tick(e, code, label)}${miss.includes(code) ? '<span class="need-t">需完成</span>' : ''}</td>`).join('') +
-      `<td class="upd">${up.date}<small>${up.time}</small></td><td><button type="button" class="link" data-staff-edit="${escapeText(e.id)}">編輯</button><span class="saved" data-saved="${escapeText(e.id)}" role="status"></span></td></tr>`;
-  }).join('');
-  $('staffCards').innerHTML = visible.map(e => {
-    const miss = requiredMissing(e), up = formatUpdated(e.updated_at);
-    return `<article class="staff-card"><div class="staff-card-head"><div><strong>${escapeText(e.name)}</strong><small>${escapeText(e.employee_number)}${storeLabel(e)}</small></div><div class="staff-tags"><span class="${rankClass(e)}">${rankOf(e)}</span>${miss.map(c => `<span class="status overdue">${trainingLabel(c)}未完成</span>`).join('')}</div></div>` +
-      `<div class="train-grid">${STAFF_TRAININGS.map(([code, label]) => `<label class="${miss.includes(code) ? 'need' : ''}">${tick(e, code, label)}${label}</label>`).join('')}</div>` +
-      `<div class="staff-card-foot"><small>最後變更 ${up.date} ${up.time}</small><span class="saved" data-saved="${escapeText(e.id)}" role="status"></span><button type="button" class="link" data-staff-edit="${escapeText(e.id)}">編輯</button></div></article>`;
-  }).join('');
-  $('staffEmpty').hidden = visible.length > 0;
+  const sub = e => `${escapeText(e.employee_number)}${storeLabel(e)}${health ? ` · ${currentAge(e)} 歲` : ''}`;
+  const exam = (date, x) => date ? `${escapeText(date)}<small>到期：${x.text}</small><span class="status ${x.state}">${x.label}</span>` : '<span class="muted">未填寫</span>';
+  const buttons = e => `<button type="button" class="link" data-staff-edit="${escapeText(e.id)}">編輯</button>${health ? `<button type="button" class="link delete" data-staff-delete="${escapeText(e.id)}">刪除</button>` : ''}`;
+  const saved = e => `<span class="saved" data-saved="${escapeText(e.id)}" role="status"></span>`;
+  const list = visible.map(e => ({e, miss: train ? requiredMissing(e) : [], up: formatUpdated(e.updated_at), ...examsFor(e)}));
+  $('staffRows').innerHTML = list.map(({e, miss, up, labor, food}) =>
+    `<tr><td><strong>${escapeText(e.name)}</strong><small>${sub(e)}</small></td>` + (train ? `<td>${rankTag(e)}</td>` : '') +
+      (health ? `<td class="exam" data-sort-value="${escapeText(e.labor_exam_date || '')}">${exam(e.labor_exam_date, labor)}</td><td class="exam" data-sort-value="${escapeText(e.food_exam_date || '')}">${exam(e.food_exam_date, food)}</td>` : '') +
+      (train ? STAFF_TRAININGS.map(([code, label]) => `<td class="tc${miss.includes(code) ? ' need' : ''}">${tick(e, code, label)}${miss.includes(code) ? '<span class="need-t">需完成</span>' : ''}</td>`).join('') : '') +
+      `<td class="upd">${up.date}<small>${up.time}</small></td><td class="ops">${buttons(e)}${saved(e)}</td></tr>`).join('');
+  $('staffCards').innerHTML = list.map(({e, miss, up, labor, food}) =>
+    `<article class="staff-card"><div class="staff-card-head"><div><strong>${escapeText(e.name)}</strong><small>${sub(e)}</small></div><div class="staff-tags">${train ? rankTag(e) : ''}${miss.map(c => `<span class="status overdue">${trainingLabel(c)}未完成</span>`).join('')}</div></div>` +
+      (health ? `<div class="staff-exams"><div><b>勞工體檢</b>${exam(e.labor_exam_date, labor)}</div><div><b>供膳體檢</b>${exam(e.food_exam_date, food)}</div></div>` : '') +
+      (train ? `<div class="train-grid">${STAFF_TRAININGS.map(([code, label]) => `<label class="${miss.includes(code) ? 'need' : ''}">${tick(e, code, label)}${label}</label>`).join('')}</div>` : '') +
+      `<div class="staff-card-foot"><small>最後變更 ${up.date} ${up.time}</small>${saved(e)}${buttons(e)}</div></article>`).join('');
+  $('staffEmpty').hidden = visible.length > 0; $('staffExport').disabled = !visible.length;
 }
+
+/* ---------- 匯出（目前篩選出來的員工） ---------- */
+function staffExportRows(list) {
+  const train = hasPermission('staff'), health = hasPermission('health');
+  const head = ['員工編號','姓名','店號','所屬店', ...(train ? ['職級'] : []),
+    ...(health ? ['年齡','勞工體檢日期','勞工體檢到期日','勞工體檢狀態','供膳體檢日期','供膳體檢到期日','供膳體檢狀態'] : []),
+    ...(train ? STAFF_TRAININGS.map(([, label]) => label) : []), '最後變更'];
+  const exam = (date, x) => date ? [date, x.text, x.label] : ['', '', '未填寫'];
+  return [head, ...list.map(e => {
+    const {age, labor, food} = examsFor(e), up = formatUpdated(e.updated_at);
+    return [e.employee_number, e.name, e.store_code || '', e.store_code ? window.StoreDirectory?.shortName(e.store_code) || '' : '未分店', ...(train ? [rankOf(e)] : []),
+      ...(health ? [age, ...exam(e.labor_exam_date, labor), ...exam(e.food_exam_date, food)] : []),
+      ...(train ? STAFF_TRAININGS.map(([code]) => trainingsOf(e).includes(code) ? '已完成' : '未完成') : []), up.time ? `${up.date} ${up.time}` : ''];
+  })];
+}
+$('staffExport').addEventListener('click', () => {
+  // 開頭是 = + - @ 的內容加單引號，避免 Excel 當成公式執行。
+  const cell = v => '"' + String(v ?? '').replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""') + '"';
+  const text = '\ufeff' + staffExportRows(visibleStaff()).map(row => row.map(cell).join(',')).join('\r\n');
+  const now = new Date(), url = URL.createObjectURL(new Blob([text], {type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a'); link.href = url;
+  link.download = `員工資料_${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}.csv`;
+  link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 
 // 主畫面「待處理」用：必修訓練未完成。
 function trainingReminders() {
@@ -103,6 +150,7 @@ document.addEventListener('change', async event => {
 /* ---------- 篩選 ---------- */
 $('staffSearch').addEventListener('input', renderStaff);
 $('staffMissing').innerHTML = '<option value="">缺少訓練：不限</option>' + STAFF_TRAININGS.map(([c, l]) => `<option value="${c}">缺少：${l}</option>`).join('');
+$('staffDue').addEventListener('change', event => { dueFilter = event.target.value; renderStaff(); });
 $('staffMissing').addEventListener('change', event => { staffMissing = event.target.value; renderStaff(); });
 $('staffChips').addEventListener('click', event => { const b = event.target.closest('[data-rank]'); if (!b) return; staffRank = b.dataset.rank; renderStaff(); });
 
@@ -110,33 +158,42 @@ $('staffChips').addEventListener('click', event => { const b = event.target.clos
 $('staffRankInput').innerHTML = STAFF_RANKS.map(r => `<option value="${r}">${r}</option>`).join('');
 $('staffTrainInput').innerHTML = STAFF_TRAININGS.map(([c, l]) => `<label><input type="checkbox" class="tick" name="training" value="${c}">${l}</label>`).join('');
 function openStaffEditor(e) {
-  const f = $('staffForm'); f.reset();
+  const f = $('staffForm'), health = hasPermission('health'); f.reset(); $('staffFormError').textContent = '';
   $('staffId').value = e ? e.id : '';
   fillStoreSelect(f.elements.store_code, e ? e.store_code : (storeFilter && storeFilter !== 'none' ? storeFilter : null));
   $('staffFormTitle').textContent = e ? '編輯員工' : '新增員工';
-  $('staffAgeRow').hidden = !!e; f.elements.age.required = !e;
-  $('staffFormHint').textContent = e ? '年齡與體檢日期請到「員工體檢」頁編輯。' : '體檢日期可之後到「員工體檢」頁補上。';
+  // 年齡只影響體檢期限：沒有體檢權限的帳號只在新增時填寫。
+  const askAge = health || !e;
+  $('staffAgeRow').hidden = !askAge; f.elements.age.required = askAge;
   if (e) {
     f.elements.name.value = e.name; f.elements.employee_number.value = e.employee_number; f.elements.rank.value = rankOf(e);
+    f.elements.age.value = currentAge(e); f.elements.labor_exam_date.value = e.labor_exam_date || ''; f.elements.food_exam_date.value = e.food_exam_date || '';
     f.querySelectorAll('[name=training]').forEach(c => { c.checked = trainingsOf(e).includes(c.value); });
   }
   $('staffEditor').showModal();
 }
-document.addEventListener('click', event => {
-  const b = event.target.closest('[data-staff-edit]'); if (!b) return;
-  const e = employees.find(x => String(x.id) === b.dataset.staffEdit); if (e) openStaffEditor(e);
+document.addEventListener('click', async event => {
+  const b = event.target.closest('[data-staff-edit],[data-staff-delete]'); if (!b) return;
+  const e = employees.find(x => String(x.id) === (b.dataset.staffEdit || b.dataset.staffDelete)); if (!e) return;
+  if (b.dataset.staffEdit) { openStaffEditor(e); return; }
+  if (!confirm(`確定刪除「${e.name}」？職級、訓練和體檢資料會一起刪除，無法復原。`)) return;
+  notice('');
+  try { await employeeStore.remove(e.id); await load(); } catch (err) { notice('刪除失敗：' + err.message); }
 });
 $('staffClose').onclick = $('staffCancel').onclick = () => $('staffEditor').close();
 $('staffForm').onsubmit = async event => {
   event.preventDefault(); notice('');
-  const f = event.target, id = $('staffId').value;
-  const row = {name: f.elements.name.value.trim(), employee_number: f.elements.employee_number.value.trim(), rank: f.elements.rank.value,
-    trainings: [...f.querySelectorAll('[name=training]:checked')].map(c => c.value), store_code: f.elements.store_code.value || null};
-  if (!me.is_admin && !row.store_code) { notice('請選擇所屬店。'); return; }
-  if (!row.name || !row.employee_number) { notice('姓名與員工編號不可空白。'); return; }
+  const f = event.target, id = $('staffId').value, fail = message => { $('staffFormError').textContent = message; };
+  fail('');
+  // 只送出這個帳號有權限編輯的欄位，其他欄位維持資料庫原值。
+  const row = {name: f.elements.name.value.trim(), employee_number: f.elements.employee_number.value.trim(), store_code: f.elements.store_code.value || null};
+  if (hasPermission('staff')) Object.assign(row, {rank: f.elements.rank.value, trainings: [...f.querySelectorAll('[name=training]:checked')].map(c => c.value)});
+  if (hasPermission('health')) Object.assign(row, {labor_exam_date: f.elements.labor_exam_date.value || null, food_exam_date: f.elements.food_exam_date.value || null});
+  if (!$('staffAgeRow').hidden) Object.assign(row, {age_at_entry: Number(f.elements.age.value), age_entry_year: new Date().getFullYear()});
+  if (!me.is_admin && !row.store_code) { fail('請選擇所屬店。'); return; }
+  if (!row.name || !row.employee_number) { fail('姓名與員工編號不可空白。'); return; }
   try {
-    if (id) await saveStaff(id, row);
-    else await employeeStore.create({...row, age_at_entry: Number(f.elements.age.value), age_entry_year: new Date().getFullYear()});
+    if (id) await saveStaff(id, row); else await employeeStore.create(row);
     $('staffEditor').close(); await load();
-  } catch (e) { notice('儲存失敗：' + e.message); }
+  } catch (e) { fail('儲存失敗：' + e.message); }
 };

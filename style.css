@@ -126,8 +126,6 @@ button.kpi-card:focus-visible{outline:2px solid var(--color-focus);outline-offse
 .table-wrap tbody tr:hover td{background:color-mix(in oklch,var(--color-surface-chip) 60%,transparent)}
 td strong{color:var(--color-text-strong);font-weight:600}
 td small{display:block;color:var(--color-text-muted);margin-top:4px;font-size:.8rem}
-.who{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.row-status,.age-inline{display:none!important}
 
 /* ---------- 優惠券 ---------- */
 .coupon-search{display:flex;align-items:flex-end;gap:10px}
@@ -145,8 +143,7 @@ td small{display:block;color:var(--color-text-muted);margin-top:4px;font-size:.8
 .coupon ul{margin:10px 0 0;padding-inline-start:20px}
 .coupon li{margin:6px 0}
 
-/* ---------- 員工資料：職級與訓練 ---------- */
-.hr-switch{display:none}
+/* ---------- 員工資料：職級、訓練與體檢 ---------- */
 .staff-filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:14px 0 6px}
 .staff-filters>.input{max-width:280px}
 .staff-warn{display:grid;gap:4px;background:color-mix(in oklch,var(--color-danger) 10%,var(--color-surface-raised));color:var(--color-danger);border-radius:10px;padding:10px 14px;font-size:.88rem;margin:10px 0 4px;box-shadow:0 0 0 1px color-mix(in oklch,var(--color-danger) 25%,transparent) inset}
@@ -178,7 +175,10 @@ td.need{background:color-mix(in oklch,var(--color-danger) 8%,transparent)}
 .train-grid label{display:flex;align-items:center;gap:8px;margin:0;font-size:.86rem;font-weight:500;border-radius:8px;padding:8px 10px;cursor:pointer;min-height:42px;box-shadow:0 0 0 1px var(--color-line-divider) inset}
 .train-grid label:has(:checked){background:var(--color-surface-chip);color:var(--color-text-strong);font-weight:600}
 .train-grid label.need{box-shadow:0 0 0 1px color-mix(in oklch,var(--color-danger) 45%,transparent) inset;background:color-mix(in oklch,var(--color-danger) 8%,transparent);color:var(--color-danger);font-weight:600}
-#staffEditor .hint{margin-top:12px}
+#staffEditor .hint{margin-top:6px}
+.exam-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.exam{white-space:nowrap;font-variant-numeric:tabular-nums}
+.exam .status{margin-top:4px}
 
 /* ---------- 視窗 ---------- */
 dialog{border:0;border-radius:16px;padding:24px;width:min(500px,calc(100% - 32px));color:var(--color-text-body);background:var(--color-surface-floating);box-shadow:var(--shadow-overlay,0 20px 90px rgba(0,0,0,.4))}
@@ -284,32 +284,10 @@ svg.store-icon{display:none}
   .kpi>.kpi-card:last-child:nth-child(odd),.summary>.stat-card:last-child:nth-child(odd){grid-column:1/-1}
   .shortcut-grid{grid-template-columns:minmax(0,1fr)}
 
-  /* 員工體檢：每人一張卡片 */
-  #dashboard .filters{flex-direction:column;align-items:stretch;gap:10px}
-  #dashboard .filters>.input,#dashboard .filters>.select{max-width:none;width:100%}
-  #dashboard .table-wrap{overflow-x:visible}
-  #dashboard table,#dashboard tbody{display:block;min-width:0}
-  #dashboard thead{display:none}
-  #dashboard tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;border-radius:12px;margin-bottom:10px;padding:12px 14px;box-shadow:0 0 0 1px var(--color-line-divider) inset}
-  #dashboard tbody tr:hover td{background:none}
-  #dashboard tbody td{display:block;border:0;padding:0;overflow-wrap:anywhere}
-  #dashboard tbody td:nth-child(1){grid-column:1/-1;padding-bottom:8px;border-bottom:1px solid var(--color-line-divider)}
-  #dashboard tbody td:nth-child(2){display:none}
-  #dashboard tbody td:nth-child(3),#dashboard tbody td:nth-child(4){padding-top:6px}
-  #dashboard tbody td:nth-child(3)::before{content:'勞工體檢';display:block;font-size:.78rem;font-weight:500;color:var(--color-text-muted)}
-  #dashboard tbody td:nth-child(4)::before{content:'供膳體檢';display:block;font-size:.78rem;font-weight:500;color:var(--color-text-muted)}
-  #dashboard tbody td:nth-child(5){grid-column:1/-1;display:flex;justify-content:flex-end;gap:4px;border-top:1px solid var(--color-line-divider);padding-top:4px;margin-top:4px}
-  #dashboard tbody td .link{min-height:40px;padding:8px 12px}
-  .who{justify-content:space-between}
-  .row-status{display:inline-flex!important;margin-top:0}
-  .age-inline{display:inline!important}
   dialog{max-height:calc(100dvh - 32px);overflow-y:auto;padding:20px}
 
-  /* 員工資料：人事切換＋每人一張卡片 */
-  .hr-switch:not([hidden]){display:flex;width:100%}
-  .hr-switch .segmented-item{flex:1}
-  .hr-switch .segmented-item.active{background:linear-gradient(180deg,var(--color-surface-raised),var(--color-surface-raised-low)) var(--color-surface-raised-low);color:var(--color-text-strong);box-shadow:var(--shadow-raised)}
-  .staff-filters{flex-direction:column;align-items:stretch}
+  /* 員工資料：每人一張卡片 */
+  .staff-filters{flex-flow:column nowrap;align-items:stretch}
   .staff-filters>.input,.staff-filters>.select{max-width:none;width:100%}
   .staff-filters .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
   .staff-filters .chip{flex:none}
@@ -321,6 +299,9 @@ svg.store-icon{display:none}
   .staff-card-head small{color:var(--color-text-muted);margin-left:6px;font-size:.8rem}
   .staff-tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
   .staff-tags .status{margin-top:0}
+  .staff-exams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin-top:10px;padding-top:8px;border-top:1px solid var(--color-line-divider);font-size:.88rem;font-variant-numeric:tabular-nums}
+  .staff-exams b{display:block;font-size:.78rem;font-weight:500;color:var(--color-text-muted)}
+  .staff-exams small{display:block;color:var(--color-text-muted);font-size:.8rem}
   .staff-card .train-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .staff-card .train-grid label{font-size:.76rem;padding:5px 6px;gap:5px;white-space:nowrap}
   .staff-card .train-grid .tick{width:18px;height:18px}
@@ -371,7 +352,7 @@ svg.store-icon{display:none}
 @media(prefers-reduced-motion:reduce){.side{transition:none}}
 
 /* 登入後確認可瀏覽頁面之前，先不顯示受權限控管的選單、捷徑與卡片，避免閃一下才消失。 */
-body:not(.access-ready) [data-page="staff"]:not(section),body:not(.access-ready) [data-go="staff"],body:not(.access-ready) [data-page="health"]:not(section),body:not(.access-ready) [data-go="health"],body:not(.access-ready) [data-page="coupons"]:not(section),body:not(.access-ready) [data-go="coupons"],body:not(.access-ready) [data-page="restaurants"]:not(section),body:not(.access-ready) [data-go="restaurants"],body:not(.access-ready) [data-page="delivery"]:not(section),body:not(.access-ready) [data-go="delivery"],body:not(.access-ready) [data-page="sales"]:not(section),body:not(.access-ready) [data-go="sales"],body:not(.access-ready) [data-page="product"]:not(section),body:not(.access-ready) [data-go="product"],body:not(.access-ready) [data-page="revenue"]:not(section),body:not(.access-ready) [data-go="revenue"],body:not(.access-ready) .pms-menu-label,body:not(.access-ready) [data-tab-group],body:not(.access-ready) .home-grid>section:first-child{display:none!important}
+body:not(.access-ready) [data-page="staff"]:not(section),body:not(.access-ready) [data-go="staff"],body:not(.access-ready) [data-page="coupons"]:not(section),body:not(.access-ready) [data-go="coupons"],body:not(.access-ready) [data-page="restaurants"]:not(section),body:not(.access-ready) [data-go="restaurants"],body:not(.access-ready) [data-page="delivery"]:not(section),body:not(.access-ready) [data-go="delivery"],body:not(.access-ready) [data-page="sales"]:not(section),body:not(.access-ready) [data-go="sales"],body:not(.access-ready) [data-page="product"]:not(section),body:not(.access-ready) [data-go="product"],body:not(.access-ready) [data-page="revenue"]:not(section),body:not(.access-ready) [data-go="revenue"],body:not(.access-ready) .pms-menu-label,body:not(.access-ready) [data-tab-group],body:not(.access-ready) .home-grid>section:first-child{display:none!important}
 
 /* 字級比照資料中心：側欄沿用改版前的字級和圖示尺寸，整體以 16px 為基準並把 Master UI 的字級放大約 15%。
    PMS 看板（pms/master.css）也讀這些變數，所以字級會一起放大。 */

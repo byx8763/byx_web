@@ -10,7 +10,11 @@ const ADMIN_ME = {is_admin:true, stores:[], reports_own_stores_only:false, email
 let me = {...ADMIN_ME};
 const notice = message => { $('notice').textContent = message || ''; };
 const escapeText = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function currentAge(e) { return Number(e.age_at_entry) + new Date().getFullYear() - e.age_entry_year; }
+const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+// 有生日就算實際年齡；沒有的用登記時的年齡，每年 1 月 1 日加一歲。
+function ageFromBirthday(birthday) { const today = localToday(); return Number(today.slice(0,4)) - Number(birthday.slice(0,4)) - (today.slice(5) < birthday.slice(5) ? 1 : 0); }
+function currentAge(e) { return e.birthday ? ageFromBirthday(e.birthday) : Number(e.age_at_entry) + new Date().getFullYear() - e.age_entry_year; }
+function ageFields(age, birthday) { return {age_at_entry: birthday ? ageFromBirthday(birthday) : Number(age), age_entry_year: new Date().getFullYear()}; }
 function addYears(date, years) { const [y,m,d] = date.split('-').map(Number); const last = new Date(y + years, m, 0).getDate(); return new Date(y + years, m - 1, Math.min(d,last)); }
 function exam(date, years) { if (!date) return { text:'未填寫', state:'', due:false }; const deadline = addYears(date, years); const today = new Date(); today.setHours(0,0,0,0); const days = Math.round((Date.UTC(deadline.getFullYear(),deadline.getMonth(),deadline.getDate()) - Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())) / 86400000); return { text: deadline.toLocaleDateString('zh-TW'), state: days < 0 ? 'overdue' : days <= 30 ? 'soon' : '', label: days < 0 ? `已逾期 ${-days} 天` : days === 0 ? '今日到期' : days <= 30 ? `剩餘 ${days} 天` : '正常', due: days <= 30 }; }
 /* ---------- 員工所屬店 ---------- */

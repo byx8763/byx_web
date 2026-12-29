@@ -9,6 +9,7 @@ section.panel:first-of-type{margin-top:0}
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tools label{font-weight:400;color:var(--color-text-muted)}
+.tools .switch{display:inline-flex;align-items:center;gap:6px;min-height:2.375rem;cursor:pointer;color:var(--color-text-strong)}
 .note,.hint{font-size:var(--font-size-secondary)}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
 .card{padding:14px 18px;background:var(--color-surface-inset);box-shadow:none}
@@ -56,6 +57,7 @@ details.cols .hint{font-size:var(--font-size-caption);margin:0 0 8px}
 .col-item[draggable=true]{cursor:grab}.col-item:hover{background:var(--color-surface-inset)}
 .col-item .move button{min-height:1.75rem;padding:2px 6px;text-decoration:none;font-size:var(--font-size-caption)}.col-item .move button:disabled{opacity:.25}
 #col-list label{display:flex;gap:6px;align-items:center;font-weight:400;padding:4px 0}
+#col-list .off label{opacity:.45}
 #store-table th{position:sticky}
 .grip{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:2}
 .grip:hover,.grip.on{background:color-mix(in oklch,var(--color-text-strong) 30%,transparent)}
@@ -65,14 +67,13 @@ details.cols .hint{font-size:var(--font-size-caption);margin:0 0 8px}
 @media(max-width:560px){.panel{padding:16px}.card strong{font-size:1.3rem}.form{grid-template-columns:1fr}.tools{width:100%}.tools input[type=date]{flex:1}}
 `;
 
-// 總營業額暫時不顯示（計算保留，改成 true 就會回來）。
-const SHOW_TOTAL = false;
 const POINTS = [['h60', '前1小時'], ['h30', '前30分'], ['early', '提早'], ['pre', '打烊前'], ['after', '打烊後'], ['delivery', '外送平台']];
-const NO_DELIVERY = new Set(['TWI203']);
+const NO_DELIVERY = new Set(['TWI203']); // 新竹湖口餐廳沒有外送平台
 // 「各店抓取狀況」表格的欄位（可隱藏、可拖曳調整寬度，設定存在這台瀏覽器）。
-const STORE_COLS = [['store', '門市'], ['hours', '營業時間'], ...POINTS, ['sales', '最終營業額'], ['tc', '來客數'], ['rate', '預算達成率'], ['avg', '客單價'],
+const STORE_COLS = [['store', '門市'], ['hours', '營業時間'], ...POINTS, ['sales', '營業額'], ['tc', '來客數'], ['rate', '預算達成率'], ['avg', '客單價'],
   ['fpo', 'FP 單量'], ['fp', 'FP 營業額'], ['ueo', 'UE 單量'], ['ue', 'UE 營業額'], ['dcount', '外送單量合計'], ['dsum', '外送營業額合計'], ['total', '總營業額'], ['act', '']];
-const COL_KEY = 'pms.revenue.columns.v1'; // 新竹湖口餐廳沒有外送平台
+const COL_KEY = 'pms.revenue.columns.v1';
+const POINT_IDS = new Set(POINTS.map(([id]) => id));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = v => Number(v || 0).toLocaleString('zh-TW', { maximumFractionDigits: 0 });
 const money = v => 'NT$ ' + num(v);
@@ -89,7 +90,7 @@ export async function mount(ctx) {
     <div class="head"><h2>每日營業額</h2>
       <div class="tools"><label for="day">日期</label><button id="prev" class="secondary" type="button" aria-label="前一天">‹</button><input id="day" type="date"><button id="next" class="secondary" type="button" aria-label="後一天">›</button>
       <button id="refresh-now" class="primary" type="button" hidden title="馬上從 PMS 抓一次所有已勾選的門市">立即更新</button><button id="reload" class="secondary" type="button" title="重新讀取已存的資料">重新載入</button><button id="export-day" class="secondary" type="button">匯出每小時 CSV</button></div></div>
-    <p class="note">每家店每天由系統自動抓：打烊前 1 小時、打烊前 30 分鐘各一次（「前1小時」「前30分」欄），打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；前一天打烊前、打烊後都顯示已清機的店，隔天會在打烊前那次之前 15 分鐘再多抓一次（「提早」欄）；外送平台（Foodpanda、Uber Eats）在打烊後 15 分鐘抓一次當天訂單，只算未取消的單量與金額${SHOW_TOTAL ? '，總營業額 = 營業額 + 外送營業額' : ''}（新竹湖口餐廳沒有外送）；管理員需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍沒成功顯示「失敗」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
+    <p class="note">每家店每天由系統自動抓：打烊前 1 小時、打烊前 30 分鐘各一次（「前1小時」「前30分」欄），打烊前 3 到 1 分鐘之間隨機一次（沒成功的打烊時再補抓一次），以及打烊後 1 到 10 分鐘之間隨機一次確認是否已清機；前一天打烊前、打烊後都顯示已清機的店，隔天會在打烊前那次之前 15 分鐘再多抓一次（「提早」欄）；外送平台（Foodpanda、Uber Eats）在打烊後 15 分鐘抓一次當天訂單，只算未取消的單量與金額<span id="total-note">，總營業額 = 營業額 + 外送營業額</span>（新竹湖口餐廳沒有外送）；管理員需要最新數字時可按「立即更新」馬上抓一次（同一家店 1 分鐘內只抓一次）。重試後仍沒成功顯示「失敗」；打烊後營業額歸 0 顯示「已清機」，當日最終數字保留最後一次成功且不是 0 的資料。</p>
     <div id="status" class="status" role="status" aria-live="polite">載入中…</div>
     <div id="cards" class="cards"></div>
   </section>
@@ -97,6 +98,8 @@ export async function mount(ctx) {
     <div class="head"><h2>各店抓取狀況</h2>
       <div class="tools"><label for="f-point">篩選</label><select id="f-point"><option value="">任一抓取</option>${POINTS.map(([id, t]) => `<option value="${id}">${t}</option>`).join('')}</select>
       <select id="f-status"><option value="">全部狀態</option><option value="ok">成功</option><option value="retry">重試</option><option value="fail">失敗</option><option value="cleared">已清機</option><option value="wait">還沒抓</option></select><span id="f-count" class="hint"></span>
+      <label class="switch" title="隱藏表格前面各次抓取的欄位（${POINTS.map(([, t]) => t).join('、')}）"><input id="hide-points" type="checkbox">隱藏抓取時間</label>
+      <label class="switch" title="總營業額 = 營業額 + 外送營業額；卡片、期間彙總和匯出每日 CSV 也會一起隱藏"><input id="hide-total" type="checkbox">隱藏總營業額</label>
       <details class="cols" id="cols"><summary>欄位設定</summary><div class="menu"><p class="hint">勾選要顯示的欄位；用 ▲▼ 或拖曳項目調整順序。拖曳欄位標題右側邊線可調整寬度，雙擊邊線恢復自動寬度。</p>
         <div id="col-list"></div><div class="tools"><button id="col-all" class="secondary" type="button">全部顯示</button><button id="col-reset" class="secondary" type="button">重設寬度與順序</button></div></div></details></div></div>
     <style id="col-css"></style>
@@ -165,9 +168,13 @@ export async function mount(ctx) {
   try { const saved = JSON.parse(localStorage.getItem(COL_KEY) || 'null'); if (saved && Array.isArray(saved.hidden) && saved.widths && typeof saved.widths === 'object') cols = saved; } catch { /* 沒存過或格式不對就用預設 */ }
   const saveCols = () => { try { localStorage.setItem(COL_KEY, JSON.stringify(cols)); } catch { /* 無法儲存時只影響這次 */ } };
   const ids = new Set(STORE_COLS.map(([id]) => id));
+  // 兩個開關獨立於各欄位的勾選，關掉後會回到原本勾選的欄位。總營業額沒設定過時預設隱藏。
+  const hidePoints = () => cols.hidePoints === true, hideTotal = () => cols.hideTotal !== false;
+  const switchedOff = id => (POINT_IDS.has(id) && hidePoints()) || (id === 'total' && hideTotal());
   function colCss() {
-    $('col-css').textContent = (SHOW_TOTAL ? '' : '#store-table [data-col="total"],#range-table th:nth-child(15),#range-table td:nth-child(15){display:none}\n') + cols.hidden.filter(id => ids.has(id)).map(id => `#store-table [data-col="${id}"]{display:none}`).join('\n') + '\n' +
+    $('col-css').textContent = (hideTotal() ? '#range-table th:nth-child(15),#range-table td:nth-child(15){display:none}\n' : '') + [...ids].filter(id => cols.hidden.includes(id) || switchedOff(id)).map(id => `#store-table [data-col="${id}"]{display:none}`).join('\n') + '\n' +
       Object.entries(cols.widths).filter(([id, w]) => ids.has(id) && Number.isFinite(w)).map(([id, w]) => `#store-table [data-col="${id}"]{width:${w}px;min-width:${w}px;max-width:${w}px}`).join('\n');
+    $('total-note').hidden = hideTotal(); $('hide-points').checked = hidePoints(); $('hide-total').checked = hideTotal();
     for (const th of root.querySelectorAll('#store-table th')) th.classList.toggle('sized', th.dataset.col in cols.widths);
   }
   // 每列的格子標上欄位代號，隱藏與寬度才套得上；提示列（合併欄位）不處理。
@@ -192,7 +199,7 @@ export async function mount(ctx) {
   }
   const titles = new Map(STORE_COLS);
   function colList() {
-    $('col-list').innerHTML = order().filter(id => titles.get(id) && (SHOW_TOTAL || id !== 'total')).map((id, i, all) => `<div class="col-item" draggable="${id !== 'store'}" data-id="${id}"><label><input type="checkbox" data-toggle="${id}"${cols.hidden.includes(id) ? '' : ' checked'}>${esc(titles.get(id))}</label>
+    $('col-list').innerHTML = order().filter(id => titles.get(id)).map((id, i, all) => `<div class="col-item${switchedOff(id) ? ' off' : ''}" draggable="${id !== 'store'}" data-id="${id}"><label><input type="checkbox" data-toggle="${id}"${cols.hidden.includes(id) || switchedOff(id) ? '' : ' checked'}${switchedOff(id) ? ' disabled' : ''}>${esc(titles.get(id))}</label>
       ${id === 'store' ? '' : `<span class="move"><button type="button" class="link" data-move="${id}" data-dir="-1" aria-label="往前"${i <= 1 ? ' disabled' : ''}>▲</button><button type="button" class="link" data-move="${id}" data-dir="1" aria-label="往後"${i === all.length - 1 ? ' disabled' : ''}>▼</button></span>`}</div>`).join('');
   }
   function moveCol(id, target) {
@@ -222,7 +229,10 @@ export async function mount(ctx) {
     cols.hidden = event.target.checked ? cols.hidden.filter(x => x !== id) : [...new Set([...cols.hidden, id])];
     saveCols(); colCss();
   });
-  $('col-all').addEventListener('click', () => { cols.hidden = []; for (const box of root.querySelectorAll('#col-list input')) box.checked = true; saveCols(); colCss(); });
+  $('col-all').addEventListener('click', () => { cols.hidden = []; cols.hidePoints = cols.hideTotal = false; saveCols(); colCss(); colList(); render(); });
+  for (const [id, key] of [['hide-points', 'hidePoints'], ['hide-total', 'hideTotal']]) $(id).addEventListener('change', event => {
+    cols[key] = event.target.checked; saveCols(); colCss(); colList(); render();
+  });
   $('col-reset').addEventListener('click', () => { cols.widths = {}; delete cols.order; saveCols(); colCss(); arrange($('store-table').tHead.rows[0]); markCols(); colList(); });
   // 拖曳欄位標題右邊的邊線調整寬度；點邊線不會觸發排序。
   for (const grip of root.querySelectorAll('#store-table .grip')) {
@@ -255,7 +265,7 @@ export async function mount(ctx) {
       <div class="card"><span>營業額合計</span><strong>${money(sales)}</strong><small>預算 ${money(budget)} · 達成 ${pct(sales, budget)}</small></div>
       <div class="card"><span>來客數合計</span><strong>${num(tc)}</strong><small>客單價 ${tc ? money(sales / tc) : '—'}</small></div>
       <div class="card"><span>外送營業額合計</span><strong>${money(dsum)}</strong><small>${num(dorders)} 單 · FP ${money(fp)} · UE ${money(ue)}</small></div>
-      ${SHOW_TOTAL ? `<div class="card"><span>總營業額</span><strong>${money(sales + dsum)}</strong><small>營業額 + 外送平台營業額</small></div>` : ''}
+      ${!hideTotal() ? `<div class="card"><span>總營業額</span><strong>${money(sales + dsum)}</strong><small>營業額 + 外送平台營業額</small></div>` : ''}
       <div class="card${noData ? ' warn' : ''}"><span>失敗次數</span><strong>${noData}</strong><small>重試都失敗的抓取</small></div>`;
     // 狀態篩選只影響這張表，上方卡片仍是全部門市。
     const fPoint = $('f-point').value, fState = $('f-status').value;
@@ -371,7 +381,7 @@ export async function mount(ctx) {
     const x = d.fp_orders == null ? null : Number(d.fp_sales) + Number(d.ue_sales);
     return [d.rest_id, names.get(d.rest_id) || '', d.day, d.sales_total ?? '', d.tc_total ?? '', d.budget_sales ?? '', d.budget_tc ?? '', d.sales_total == null ? '' : pct(d.sales_total, d.budget_sales), d.cleared ? '是' : '',
       d.fp_orders ?? '', d.fp_sales ?? '', d.ue_orders ?? '', d.ue_sales ?? '', d.fp_orders == null ? '' : d.fp_orders + d.ue_orders, x ?? '', Number(d.sales_total || 0) + (x || 0)];
-  })].map(row => SHOW_TOTAL ? row : row.slice(0, -1)), `營業額-每日-${rangeData.from}_${rangeData.to}`); });
+  })].map(row => hideTotal() ? row.slice(0, -1) : row), `營業額-每日-${rangeData.from}_${rangeData.to}`); });
   $('export-range-hours').addEventListener('click', async () => {
     if (!rangeData) return;
     $('export-range-hours').disabled = true;

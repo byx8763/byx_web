@@ -824,7 +824,7 @@ async function importFiles(zone, files, table) {
       const status = !old ? '已匯入' : ds.length === 1 ? '覆蓋舊資料' : `覆蓋 ${old} 天${ds.length - old ? `・新增 ${ds.length - old} 天` : ''}`;
       set(dateTxt, summary, status, old ? 'warn' : '');
       if (parsed.store === store()) for (const d of ds) coverage[IMPORT_KIND[parsed.kind]].add(d);
-      else if (!stores.includes(parsed.store)) { stores.push(parsed.store); stores.sort(); $('store').innerHTML = byName(stores).map(storeOption).join(''); $('store').value = store(); }
+      else if (!stores.includes(parsed.store)) { const current = store(); stores.push(parsed.store); stores.sort(); $('store').innerHTML = byName(stores).map(storeOption).join(''); $('store').value = current; } // 重建選單前先記住目前門店，避免跳到別間
     } catch (e) {
       set(dateTxt, tr.children[2].innerHTML, '已略過：' + esc(e.message || String(e)), 'miss');
     }

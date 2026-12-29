@@ -20,7 +20,7 @@ th.sortable[aria-sort=descending]::after{content:'▼';opacity:.9}`;
   // 每個頁面（主頁面或 PMS 看板）各自記住排序；以欄位名稱組合辨識同一種表格，表格重畫後仍能沿用。
   const states = new WeakMap(); // root -> Map(tableKey -> {col, dir})
   const order = new WeakMap();  // row -> 原本的順序
-  const SKIP = new Set(['', '操作']);
+  const SKIP = new Set(['', '操作', '員工異動']);
   const labelOf = th => [...th.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() || th.textContent.trim();
   const headRow = table => (table.tHead && table.tHead.rows.length === 1) ? table.tHead.rows[0] : null;
   const keyOf = table => { const row = headRow(table); return row ? [...row.cells].map(labelOf).join('|') : null; };

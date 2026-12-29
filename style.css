@@ -150,8 +150,8 @@ td small{display:block;color:var(--color-text-muted);margin-top:4px;font-size:.8
 .staff-warn p{display:flex;gap:8px;align-items:center;margin:0}
 .staff-warn b{font-weight:700}
 .staff-table table{min-width:980px}
-.staff-table td{vertical-align:middle;padding:10px 8px}
-.staff-table th{padding:10px 8px}
+.staff-table td{vertical-align:middle;padding:10px 5px}
+.staff-table th{padding:10px 5px}
 .staff-table th small{display:block;font-weight:400;color:var(--color-text-muted);font-variant-numeric:tabular-nums}
 .tc{text-align:center}
 .rank{display:inline-block;border-radius:6px;padding:2px 8px;font-size:.78rem;font-weight:600;white-space:nowrap}
@@ -177,8 +177,18 @@ td.need{background:color-mix(in oklch,var(--color-danger) 8%,transparent)}
 .train-grid label.need{box-shadow:0 0 0 1px color-mix(in oklch,var(--color-danger) 45%,transparent) inset;background:color-mix(in oklch,var(--color-danger) 8%,transparent);color:var(--color-danger);font-weight:600}
 #staffEditor .hint{margin-top:6px}
 .exam-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
-.exam{white-space:nowrap;font-variant-numeric:tabular-nums}
+.exam{white-space:nowrap;font-size:.84rem;font-variant-numeric:tabular-nums}
 .exam .status{margin-top:4px}
+.import-preview{max-height:min(46vh,420px);overflow:auto}
+.import-preview table{min-width:0}
+.import-preview th,.import-preview td{padding:10px 6px}
+.staff-table .upd{font-size:.8rem}
+.import-detail{overflow-wrap:anywhere;min-width:110px}
+#importSample{margin:14px 0 4px}
+#importSubmit{min-width:96px}
+.moves .link{display:block}
+.staff-table .link{white-space:nowrap}
+.staff-table td:first-child{min-width:108px}
 
 /* ---------- 視窗 ---------- */
 dialog{border:0;border-radius:16px;padding:24px;width:min(500px,calc(100% - 32px));color:var(--color-text-body);background:var(--color-surface-floating);box-shadow:var(--shadow-overlay,0 20px 90px rgba(0,0,0,.4))}
@@ -300,6 +310,8 @@ svg.store-icon{display:none}
   .staff-tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
   .staff-tags .status{margin-top:0}
   .staff-exams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin-top:10px;padding-top:8px;border-top:1px solid var(--color-line-divider);font-size:.88rem;font-variant-numeric:tabular-nums}
+  .staff-birthday{grid-column:1/-1}
+  .staff-birthday b{display:inline!important;margin-right:8px}
   .staff-exams b{display:block;font-size:.78rem;font-weight:500;color:var(--color-text-muted)}
   .staff-exams small{display:block;color:var(--color-text-muted);font-size:.8rem}
   .staff-card .train-grid{grid-template-columns:repeat(3,minmax(0,1fr))}

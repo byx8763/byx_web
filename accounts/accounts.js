@@ -13,7 +13,7 @@
     shortName: code => storeMap.has(code) ? short(storeMap.get(code).name) : code,
   };
   // 店名載入後重畫一次，讓已顯示的店號換成店名。
-  document.addEventListener('stores-ready', () => { if (authMode) { renderStoreFilters(); render(); renderStaff(); showAccount(); } });
+  document.addEventListener('stores-ready', () => { if (authMode) { renderStoreFilters(); renderStaff(); showAccount(); } });
 
   /* ---------- 只有管理員看得到的選單 ---------- */
   window.Accounts = {
@@ -35,7 +35,7 @@
   }
   // 可勾選的頁面（主畫面一律可看；帳號管理、登入紀錄只有管理員）。
   // 「資料中心」（store-data/）預設不開通：舊帳號（pages 為 null）與新帳號都要管理員勾選才能用。
-  const PAGE_CHOICES = [['staff','員工資料'],['health','員工體檢'],['coupons','優惠券查詢'],['restaurants','餐廳資料'],['delivery','外送訂單'],['sales','銷售報表'],['product','產品管理'],['revenue','營業額分析'],['storedata','資料中心']];
+  const PAGE_CHOICES = [['staff','員工資料：職級與訓練'],['health','員工資料：體檢'],['coupons','優惠券查詢'],['restaurants','餐廳資料'],['delivery','外送訂單'],['sales','銷售報表'],['product','產品管理'],['revenue','營業額分析'],['storedata','資料中心']];
   const ALL_PAGES = PAGE_CHOICES.map(([key]) => key);
   const DEFAULT_PAGES = ALL_PAGES.filter(key => key !== 'storedata');
   const effectivePages = a => Array.isArray(a?.pages) ? a.pages : DEFAULT_PAGES;

@@ -1,14 +1,15 @@
 const PAGE_INFO = {
-  home:['主畫面','主畫面'], staff:['員工資料管理','人事'], health:['員工體檢管理','人事'], coupons:['優惠券查詢','營運'], restaurants:['餐廳資料','營運'], accounts:['帳號管理','系統'], logins:['登入紀錄','系統'],
+  home:['主畫面','主畫面'], staff:['員工資料管理','人事'], coupons:['優惠券查詢','營運'], restaurants:['餐廳資料','營運'], accounts:['帳號管理','系統'], logins:['登入紀錄','系統'],
   delivery:['外送訂單','PMS 營運'], sales:['銷售報表','PMS 營運'], product:['產品管理','PMS 營運'], revenue:['營業額分析','PMS 營運'],
 };
 const PMS_PAGES = ['delivery','sales','product','revenue'];
-const HR_PAGES = ['staff','health'];
+// 舊網址：體檢已併入員工資料頁。
+const PAGE_ALIAS = {health:'staff'};
 let currentPage = 'home';
 // 目前頁面記在網址的 # 後面（例如 #sales），重新整理或分享連結時會回到同一頁。
-function pageFromHash() { const page = decodeURIComponent(location.hash.slice(1)); return Object.hasOwn(PAGE_INFO, page) ? page : 'home'; }
+function pageFromHash() { const hash = decodeURIComponent(location.hash.slice(1)), page = Object.hasOwn(PAGE_ALIAS, hash) ? PAGE_ALIAS[hash] : hash; return Object.hasOwn(PAGE_INFO, page) ? page : 'home'; }
 function syncHash() {
-  if (pageFromHash() === currentPage && (currentPage !== 'home' || !location.hash)) return;
+  if (pageFromHash() === currentPage && !Object.hasOwn(PAGE_ALIAS, location.hash.slice(1)) && (currentPage !== 'home' || !location.hash)) return;
   history.replaceState(history.state, '', currentPage === 'home' ? location.pathname + location.search : '#' + currentPage);
 }
 window.addEventListener('hashchange', () => { if (document.body.classList.contains('signed-in')) { showPage(pageFromHash()); syncHash(); } });
@@ -47,16 +48,16 @@ function showPage(page) {
   if (!window.PMSHost.canLeave(page)) return;
   setMenu(false);
   window.PMSHost.showPage(page);
-  $('homePage').hidden = page !== 'home'; $('dashboard').hidden = page !== 'health'; $('couponPage').hidden = page !== 'coupons'; $('restaurantPage').hidden = page !== 'restaurants';
-  $('staffPage').hidden = page !== 'staff'; $('accountsPage').hidden = page !== 'accounts'; $('loginsPage').hidden = page !== 'logins'; $('hrSwitch').hidden = !HR_PAGES.includes(page);
-  $('add').hidden = !HR_PAGES.includes(page);
+  $('homePage').hidden = page !== 'home'; $('couponPage').hidden = page !== 'coupons'; $('restaurantPage').hidden = page !== 'restaurants';
+  $('staffPage').hidden = page !== 'staff'; $('accountsPage').hidden = page !== 'accounts'; $('loginsPage').hidden = page !== 'logins';
+  $('add').hidden = page !== 'staff';
   currentPage = page;
   syncHash();
   const [title, crumb] = PAGE_INFO[page];
   $('pageTitle').textContent = page === 'home' ? homeGreeting() : title; $('pageCrumb').textContent = crumb; $('mTitle').textContent = title;
   document.title = `${title}｜管理平台`;
   document.querySelectorAll('[data-page]').forEach(b => {
-    const on = b.dataset.page === page || (b.dataset.tabGroup === 'pms' && PMS_PAGES.includes(page)) || (b.dataset.tabGroup === 'hr' && HR_PAGES.includes(page));
+    const on = b.dataset.page === page || (b.dataset.tabGroup === 'pms' && PMS_PAGES.includes(page));
     b.classList.toggle('active', on);
     if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
@@ -71,8 +72,8 @@ function showPage(page) {
 document.addEventListener('click', event => {
   const target = event.target.closest('[data-page],[data-go]');
   // PMS 頁面的 section 也帶 data-page（記錄目前頁面），頁面內的點擊不能當成換頁，否則會捲回頂端。
-  if (!target || target.closest('#rows') || target.id === 'pmsPage') return;
-  if (target.dataset.filter) setDueFilter(target.dataset.filter);
+  if (!target || target.id === 'pmsPage') return;
+  if (target.dataset.filter) showStaffByDue(target.dataset.filter);
   showPage(target.dataset.page || target.dataset.go);
 });
 
@@ -97,17 +98,16 @@ function renderHome() {
   $('kpiOverdue').textContent = overdue; $('kpiSoon').textContent = soon;
   $('kpiOverdueNote').textContent = overdue ? `人，最久約 ${longest} 天` : '人';
   items.sort((a,b) => a.deadline - b.deadline);
-  const training = trainingReminders();
+  if (!hasPermission('health')) items.length = 0;
+  const training = hasPermission('staff') ? trainingReminders() : [];
   $('homeReminders').innerHTML = items.length + training.length ? items.map(({e,type,result}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${type}</strong><small>到期日：${escapeText(result.text)}</small></span><span class="status ${result.state}">${escapeText(result.label)}</span></button>`).join('') +
-    training.map(({e,label,rule}) => `<button type="button" class="reminder" data-staff-remind="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${label}</strong><small>${escapeText(rule)}</small></span><span class="status overdue">訓練未完成</span></button>`).join('') : '<p class="blank">目前沒有待處理事項。</p>';
+    training.map(({e,label,rule}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${label}</strong><small>${escapeText(rule)}</small></span><span class="status overdue">訓練未完成</span></button>`).join('') : '<p class="blank">目前沒有待處理事項。</p>';
   renderCouponKpi();
 }
 $('homeReminders').addEventListener('click', event => {
-  const remind = event.target.closest('[data-staff-remind]');
-  if (remind) { const e = employees.find(x => String(x.id) === remind.dataset.staffRemind); showPage('staff'); if (e) openStaffEditor(e); return; }
   const button = event.target.closest('[data-employee]'); if (!button) return;
   const e = employees.find(x => String(x.id) === button.dataset.employee); if (!e) return;
-  setDueFilter('all'); showPage('health'); openEditor(e);
+  showStaffByDue('all'); showPage('staff'); openStaffEditor(e);
 });
 
 function renderCouponKpi() {

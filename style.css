@@ -103,6 +103,7 @@ button.kpi-card:focus-visible{outline:2px solid var(--color-focus);outline-offse
 .home-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
 .reminders{margin-top:10px;display:flex;flex-direction:column}
 .reminder{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;text-align:start;padding:12px 4px;border:0;border-bottom:1px solid var(--color-line-divider);background:none;color:var(--color-text-body);font:inherit;cursor:pointer;border-radius:0}
+a.reminder{text-decoration:none}
 .reminder:last-child{border-bottom:0}
 .reminder:hover{background:var(--color-surface-chip)}
 .reminder strong{color:var(--color-text-strong);font-weight:600}

@@ -83,6 +83,30 @@ function homeGreeting() {
   const greeting = hour < 5 ? '晚安' : hour < 11 ? '早安' : hour < 18 ? '午安' : '晚安';
   return `${greeting}，今天是 ${now.getMonth() + 1} 月 ${now.getDate()} 日（週${'日一二三四五六'[now.getDay()]}）`;
 }
+// 新品與促銷檔期提醒：在資料中心「測試專區」設定，測試期間只有管理員看得到。
+const PROMO_PAGE = 'store-data/#lab?t=promos';
+let promoList = [], promoError = '', promoModel = null;
+async function loadPromos() {
+  promoList = []; promoError = '';
+  if (me.is_admin) {
+    try {
+      promoModel ||= await import('./store-data/lab/promo-model.mjs?v=20261230a');
+      if (authMode === 'azure') promoList = await backend('/promos') || [];
+      else {
+        const {data,error} = await client.from('promo_periods').select('*');
+        if (error) throw ['42P01','PGRST205'].includes(error.code) ? new Error('資料表還沒建立，請先在 Supabase 執行 SQL') : error;
+        promoList = data;
+      }
+    } catch (e) { promoError = e.message; }
+  }
+  renderHome();
+}
+function promoReminderHtml() {
+  if (promoError) return `<p class="hint">檔期提醒讀取失敗：${escapeText(promoError)}</p>`;
+  if (!promoList.length) return '';
+  const {KINDS, remindersOf, taipeiToday, rangeText, itemsText} = promoModel;
+  return remindersOf(promoList, taipeiToday()).map(({p,r}) => `<a class="reminder" href="${PROMO_PAGE}&id=${encodeURIComponent(p.id)}"><span><strong>${escapeText(p.name)} · ${KINDS[p.kind]}檔期</strong><small>${escapeText(rangeText(p))}　${escapeText(itemsText(p))}</small></span><span class="status ${r.state}">${r.label}</span></a>`).join('');
+}
 function renderHome() {
   const items = []; let soon = 0, overdue = 0, longest = 0;
   for (const e of employees) {
@@ -100,7 +124,9 @@ function renderHome() {
   items.sort((a,b) => a.deadline - b.deadline);
   if (!hasPermission('health')) items.length = 0;
   const training = hasPermission('staff') ? trainingReminders() : [];
-  $('homeReminders').innerHTML = items.length + training.length ? items.map(({e,type,result}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${type}</strong><small>到期日：${escapeText(result.text)}</small></span><span class="status ${result.state}">${escapeText(result.label)}</span></button>`).join('') +
+  const promos = promoReminderHtml();
+  $('homeRemindersNote').textContent = promos ? '檔期在最上面，其餘依到期日排序' : '依到期日排序';
+  $('homeReminders').innerHTML = items.length + training.length || promos ? promos + items.map(({e,type,result}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${type}</strong><small>到期日：${escapeText(result.text)}</small></span><span class="status ${result.state}">${escapeText(result.label)}</span></button>`).join('') +
     training.map(({e,label,rule}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${label}</strong><small>${escapeText(rule)}</small></span><span class="status overdue">訓練未完成</span></button>`).join('') : '<p class="blank">目前沒有待處理事項。</p>';
   renderCouponKpi();
 }

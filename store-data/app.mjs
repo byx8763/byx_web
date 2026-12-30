@@ -13,7 +13,7 @@ import { createPlacesPage } from './places-page.mjs?v=20261219a';
 import { createSoldoutPage } from './soldout-page.mjs?v=20261220a';
 import { createSoldoutSettings } from './soldout-settings.mjs?v=20261220a';
 import { createCodesPage } from './codes-page.mjs?v=20261219a';
-import { createLabPage } from './lab-page.mjs?v=20261230b';
+import { createLabPage } from './lab-page.mjs?v=20261230c';
 const ic = n => `<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 import { chartCore, chartForms } from '../vendor/master-ui/behaviors/chart-core.js?v=2.4.0';
 import { chartCartesian } from '../vendor/master-ui/behaviors/chart-cartesian.js?v=2.4.0';
@@ -188,6 +188,10 @@ const ctMust = r => {
   if (r.error?.code === '23505') throw new Error('名稱重複');
   return must(r);
 };
+const promoMust = r => {
+  if (['42P01', 'PGRST205'].includes(r.error?.code)) throw new Error('檔期的資料表還沒建立，請先在 Supabase 執行 SQL');
+  return must(r);
+};
 const db = {
   async me() {
     if (azure()) return api('me');
@@ -222,6 +226,12 @@ const db = {
     order: async id => azure() ? backend('/catering/order?' + qs({ id })) : ctMust(await client.from('ct_orders').select('*').eq('id', id).maybeSingle()),
     save: async (kind, rows) => { if (azure()) await backend('/catering/' + kind, 'PUT', { rows }); else ctMust(await client.from('ct_' + kind).upsert(rows)); },
     remove: async id => { if (azure()) await backend('/catering/order?' + qs({ id }), 'DELETE'); else ctMust(await client.from('ct_orders').delete().eq('id', id)); },
+  },
+  // 新品與促銷檔期（測試專區，只有管理員）：Supabase 登入直接讀寫，Azure 登入經由後端 promos API。
+  promos: {
+    list: async () => azure() ? backend('/promos') : promoMust(await client.from('promo_periods').select('*').order('start_date').order('id')),
+    save: async row => { if (azure()) await backend('/promos', 'PUT', row); else promoMust(await client.from('promo_periods').upsert(row)); },
+    remove: async id => { if (azure()) await backend('/promos?' + qs({ id }), 'DELETE'); else promoMust(await client.from('promo_periods').delete().eq('id', id)); },
   },
   importRows: async (kind, code, dates, rows) => azure() ? api('import', 'POST', { kind, store: code, dates, rows }) : must(await client.rpc('sd_import', { kind, store: code, dates, rows })),
 };
@@ -921,7 +931,7 @@ function placesPage(q, alive) {
 
 /* ---------- 測試專區（管理員）：還沒正式上線的功能，清單在 lab-page.mjs ---------- */
 function labPage(q, alive) {
-  return createLabPage({ view: $('view'), head, isAlive: alive, params: q, ctx: { db, catering: db.catering, backend, store, nameOf, storeNames } }).show();
+  return createLabPage({ view: $('view'), head, isAlive: alive, params: q, ctx: { db, catering: db.catering, promos: db.promos, backend, store, nameOf, storeNames } }).show();
 }
 
 start().catch(e => showGate('login', '發生錯誤：' + e.message));

@@ -262,3 +262,17 @@ table.dt .table-cell,table.dt .table-heading{padding-inline:.65rem}
   .ct-text{min-width:0;text-align:right}.ct-table td:has(.ct-text,.ct-qty,.ct-wide,.ct-pct,.select,.switch){grid-column:1/-1}.ct-table td:empty{display:none!important}
   table.ct-table tr.flag{background:color-mix(in oklch,var(--color-warning) 12%,var(--color-surface-raised))}table.ct-table tr.flag td{background:none}
 }
+
+/* 新品與促銷檔期（測試專區） */
+.pr-form{display:flex;flex-direction:column;gap:14px}.pr-form .input,.pr-form .select{width:100%}
+.pr-form textarea.input{height:auto;padding:8px 12px;font:inherit;font-size:var(--font-size-control);resize:vertical}
+.pr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.pr-wide{grid-column:span 2}
+.pr-sub{margin:6px 0 -10px;font-size:.95rem;font-weight:600;color:var(--color-text-strong)}
+.pr-row{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
+.pr-table td.table-cell{white-space:normal;vertical-align:top}.pr-table td.nowrap{white-space:nowrap}.pr-item{display:block}
+@media(max-width:860px){
+  .pr-grid{grid-template-columns:minmax(0,1fr)}.pr-wide{grid-column:auto}
+  .pr-row{grid-template-columns:1fr 1fr auto;padding-bottom:10px;border-bottom:1px solid var(--color-line-divider)}.pr-row [data-k=name]{grid-column:1/-1}
+  .pr-table thead{display:none}.pr-table,.pr-table tbody,.pr-table tr,.pr-table td.table-cell{display:block;width:100%}
+  .pr-table tr{padding:10px 0;border-bottom:1px solid var(--color-line-divider)}.pr-table td.table-cell{border:0;padding:4px 0;height:auto}
+}

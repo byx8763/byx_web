@@ -2,7 +2,9 @@
    新增一個測試功能：在 LABS 加一筆，程式寫在自己的檔案，匯出 show({ view, params, isAlive, ...ctx })。
    點進去才會載入那個檔案，出錯也只影響它自己的畫面。功能正式上線後，把那一筆移除、改成一般頁面。
    例：{ id: 'demo', name: '功能名稱', desc: '一句話說明', updated: '2026-12-30', load: () => import('./lab/demo.mjs?v=20261230a') } */
-export const LABS = [];
+export const LABS = [
+  { id: 'catering', name: '外賣紀錄', desc: '廠商訂餐單、當天補登、POS 核對、期間查詢與月結', updated: '2026-12-30', load: () => import('./lab/catering.mjs?v=20261230a') },
+];
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SUBTITLE = '還沒正式上線的功能先在這裡試用，只有管理員看得到';

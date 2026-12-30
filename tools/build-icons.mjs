@@ -7,7 +7,7 @@ const DATA_CENTER = {
   upload: 'upload', cloud: 'cloud', folder: 'folder', rules: 'filter', db: 'database', alert: 'alert-circle', lock: 'lock',
   logout: 'log-out', menu: 'menu', refresh: 'refresh', close: 'x', filter: 'filter', store: 'store', download: 'download',
   list: 'list', back: 'arrow-left', sun: 'sun', moon: 'moon', monitor: 'monitor', columns: 'layout-columns',
-  up: 'arrow-up', down: 'arrow-down', file: 'file', mail: 'mail', external: 'external-link', search: 'search',
+  up: 'arrow-up', down: 'arrow-down', file: 'file', mail: 'mail', external: 'external-link', search: 'search', flask: 'flask-conical',
 };
 const ADMIN = {
   grid: 'dashboard', home: 'home', health: 'heart-pulse', users: 'users', bell: 'bell', coupon: 'ticket', delivery: 'truck',

@@ -235,3 +235,9 @@ table.dt .table-cell,table.dt .table-heading{padding-inline:.65rem}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem}
 @media(max-width:900px){.so-grid{grid-template-columns:1fr}.so-stores{max-height:300px}}
 .extra-section{display:flex;flex-direction:column;gap:16px;margin-top:16px}
+
+/* 測試專區 */
+.lab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.lab-card{display:flex;flex-direction:column;gap:4px;color:inherit;text-decoration:none}.lab-card strong{color:var(--color-text-strong)}
+.lab-card:hover{background:var(--color-surface-inset)}
+#labBody{display:flex;flex-direction:column;gap:16px;min-width:0}

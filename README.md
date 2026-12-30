@@ -14,7 +14,7 @@
 | `index.html`、`app.js`、`dashboard.js`、`staff.js`、`staff-import.js`、`style.css` | 管理平台：登入、主畫面、員工資料（職級、訓練、生日、體檢、批次匯入、匯出） |
 | `samples/` | 網站上提供下載的匯入範例檔 |
 | `accounts/`、`coupons/`、`restaurants/`、`pms/` | 管理平台的帳號與登入紀錄、優惠券、餐廳資料、PMS 看板 |
-| `store-data/` | 資料中心（獨立頁面，共用登入） |
+| `store-data/` | 資料中心（獨立頁面，共用登入）。「測試專區」的功能清單在 `lab-page.mjs` |
 | `supabase/` | 資料庫 migration、第一次匯入的資料、登入用的 Edge Function |
 | `vendor/`、`tools/` | 前端套件、圖示產生工具 |
 | `azure-test/` | 舊網址，只負責轉到主網站 |

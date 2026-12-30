@@ -166,7 +166,7 @@ async function loadMe() {
   applyPageAccess();
   showAccount();
 }
-async function load() { await loadMe(); const data=canView('staff') ? await employeeStore.list() : []; if (!data) return; employees=data; if (me.missing) notice('這個帳號還沒有設定所屬店，請聯絡管理員。'); renderStoreFilters(); renderStaff(); renderHome(); }
+async function load() { await loadMe(); const data=canView('staff') ? await employeeStore.list() : []; if (!data) return; employees=data; if (me.missing) notice('這個帳號還沒有設定所屬店，請聯絡管理員。'); renderStoreFilters(); renderStaff(); renderHome(); loadPromos(); }
 function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); document.body.classList.remove('access-ready'); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('mtop').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage(pageFromHash()); } else { $('staffPage').hidden=true; $('accountsPage').hidden=true; $('loginsPage').hidden=true; window.LoginRecords?.reset(); $('homePage').hidden=true; $('couponPage').hidden=true; $('restaurantPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; document.title='管理平台'; } }
 // 側欄底部顯示目前登入的帳號與權限。
 async function showAccount() {

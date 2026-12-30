@@ -13,6 +13,7 @@ import { createPlacesPage } from './places-page.mjs?v=20261219a';
 import { createSoldoutPage } from './soldout-page.mjs?v=20261220a';
 import { createSoldoutSettings } from './soldout-settings.mjs?v=20261220a';
 import { createCodesPage } from './codes-page.mjs?v=20261219a';
+import { createLabPage } from './lab-page.mjs?v=20261230c';
 const ic = n => `<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 import { chartCore, chartForms } from '../vendor/master-ui/behaviors/chart-core.js?v=2.4.0';
 import { chartCartesian } from '../vendor/master-ui/behaviors/chart-cartesian.js?v=2.4.0';
@@ -182,6 +183,15 @@ const READS = {
 const qs = o => new URLSearchParams(o).toString();
 const azure = () => authMode === 'azure';
 const must = ({ data, error }) => { if (error) throw error; return data; };
+const ctMust = r => {
+  if (['42P01', 'PGRST205'].includes(r.error?.code)) throw new Error('外賣紀錄的資料表還沒建立，請先在 Supabase 執行 SQL');
+  if (r.error?.code === '23505') throw new Error('名稱重複');
+  return must(r);
+};
+const promoMust = r => {
+  if (['42P01', 'PGRST205'].includes(r.error?.code)) throw new Error('檔期的資料表還沒建立，請先在 Supabase 執行 SQL');
+  return must(r);
+};
 const db = {
   async me() {
     if (azure()) return api('me');
@@ -203,6 +213,26 @@ const db = {
   // 資料庫一次最多回 1000 筆，Supabase 版分頁抓完整清單。
   catalog: () => azure() ? api('catalog') : fetchAll(() => client.rpc('sd_item_catalog').order('kind').order('sku')),
   setIgnore: async (kind, sku, name, on) => azure() ? api('ignore', 'PUT', { kind, sku, name, on }) : must(await client.rpc('sd_set_ignore', { kind, sku, name, on })),
+  // 外賣紀錄（測試專區，只有管理員）：Supabase 登入直接讀寫，Azure 登入經由後端 catering API。
+  catering: {
+    stores: async () => (azure() ? await backend('/catering/stores') : ctMust(await client.from('ct_stores').select('store_code').order('created_at'))).map(r => r.store_code),
+    settings: async code => {
+      if (azure()) return backend('/catering/settings?' + qs({ store: code }));
+      const [vendors, meals] = await Promise.all(['ct_vendors', 'ct_meals'].map(async t => ctMust(await client.from(t).select('*').eq('store_code', code).order('created_at').order('name'))));
+      return { vendors, meals };
+    },
+    orders: (code, from, to) => azure() ? backend('/catering/orders?' + qs({ store: code, from, to })) : fetchAll(() => client.from('ct_orders').select('*').eq('store_code', code).gte('meal_date', from).lte('meal_date', to).order('meal_date').order('id')),
+    openOrders: code => azure() ? backend('/catering/orders?' + qs({ store: code, open: 1 })) : fetchAll(() => client.from('ct_orders').select('*').eq('store_code', code).eq('status', 'open').order('meal_date').order('id')),
+    order: async id => azure() ? backend('/catering/order?' + qs({ id })) : ctMust(await client.from('ct_orders').select('*').eq('id', id).maybeSingle()),
+    save: async (kind, rows) => { if (azure()) await backend('/catering/' + kind, 'PUT', { rows }); else ctMust(await client.from('ct_' + kind).upsert(rows)); },
+    remove: async id => { if (azure()) await backend('/catering/order?' + qs({ id }), 'DELETE'); else ctMust(await client.from('ct_orders').delete().eq('id', id)); },
+  },
+  // 新品與促銷檔期（測試專區，只有管理員）：Supabase 登入直接讀寫，Azure 登入經由後端 promos API。
+  promos: {
+    list: async () => azure() ? backend('/promos') : promoMust(await client.from('promo_periods').select('*').order('start_date').order('id')),
+    save: async row => { if (azure()) await backend('/promos', 'PUT', row); else promoMust(await client.from('promo_periods').upsert(row)); },
+    remove: async id => { if (azure()) await backend('/promos?' + qs({ id }), 'DELETE'); else promoMust(await client.from('promo_periods').delete().eq('id', id)); },
+  },
   importRows: async (kind, code, dates, rows) => azure() ? api('import', 'POST', { kind, store: code, dates, rows }) : must(await client.rpc('sd_import', { kind, store: code, dates, rows })),
 };
 
@@ -328,13 +358,13 @@ function setHash(p, obj, replace = false) {
   if (replace) history.replaceState(null, '', h); else if (location.hash !== h) location.hash = h; else route();
 }
 const patch = (obj, replace = true) => setHash(page(), { ...params(), ...obj }, replace);
-const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage, files: filesPage, msgrules: msgRulesPage, places: placesPage, soldout: soldoutPage, codes: codesPage };
-const ADMIN_PAGES = ['import', 'ignore', 'onedrive', 'files', 'msgrules', 'places'];
+const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage, files: filesPage, msgrules: msgRulesPage, places: placesPage, soldout: soldoutPage, codes: codesPage, lab: labPage };
+const ADMIN_PAGES = ['import', 'ignore', 'onedrive', 'files', 'msgrules', 'places', 'lab'];
 let routeToken = 0;
 async function route() {
   let p = page();
   if (!PAGES[p] || (ADMIN_PAGES.includes(p) && !me.is_admin)) p = 'sales';
-  $('store').hidden = ['onedrive', 'files', 'msgrules', 'places', 'soldout', 'codes'].includes(p); // OneDrive、分店資料更新、官網售完、代碼對照和門店無關
+  $('store').hidden = ['onedrive', 'files', 'msgrules', 'places', 'soldout', 'codes', 'lab'].includes(p); // OneDrive、分店資料更新、官網售完、代碼對照、測試專區和門店無關
   document.querySelectorAll('[data-nav]').forEach(a => a.dataset.nav === p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   renderGapAlert();
   const token = ++routeToken;
@@ -897,6 +927,11 @@ function msgRulesPage(q, alive) {
 function placesPage(q, alive) {
   const soldout = createSoldoutSettings({ call: (action, method, body) => backend('/soldout/' + action, method, body), isAlive: alive });
   return createPlacesPage({ call: (action, method, body) => backend('/places/' + action, method, body), view: $('view'), head, isAlive: alive, extra: el => soldout.mount(el) }).show();
+}
+
+/* ---------- 測試專區（管理員）：還沒正式上線的功能，清單在 lab-page.mjs ---------- */
+function labPage(q, alive) {
+  return createLabPage({ view: $('view'), head, isAlive: alive, params: q, ctx: { db, catering: db.catering, promos: db.promos, backend, store, nameOf, storeNames } }).show();
 }
 
 start().catch(e => showGate('login', '發生錯誤：' + e.message));

@@ -8,7 +8,7 @@ import { channelTotals } from './channels.mjs?v=20261223a';
 import { dataTable } from './table.mjs?v=20261218d';
 import { createOneDrivePage } from './onedrive.mjs?v=20261218d';
 import { createRulesPage } from './msg-rules-page.mjs?v=20261218d';
-import { createFilesPage } from './files.mjs?v=20261218d';
+import { createFilesPage } from './files.mjs?v=20261231a';
 import { createPlacesPage } from './places-page.mjs?v=20261219a';
 import { createSoldoutPage } from './soldout-page.mjs?v=20261220a';
 import { createSoldoutSettings } from './soldout-settings.mjs?v=20261220a';
@@ -358,13 +358,13 @@ function setHash(p, obj, replace = false) {
   if (replace) history.replaceState(null, '', h); else if (location.hash !== h) location.hash = h; else route();
 }
 const patch = (obj, replace = true) => setHash(page(), { ...params(), ...obj }, replace);
-const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage, files: filesPage, msgrules: msgRulesPage, places: placesPage, soldout: soldoutPage, codes: codesPage, lab: labPage };
+const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage, files: filesPage, library: libraryPage, msgrules: msgRulesPage, places: placesPage, soldout: soldoutPage, codes: codesPage, lab: labPage };
 const ADMIN_PAGES = ['import', 'ignore', 'onedrive', 'files', 'msgrules', 'places', 'lab'];
 let routeToken = 0;
 async function route() {
   let p = page();
   if (!PAGES[p] || (ADMIN_PAGES.includes(p) && !me.is_admin)) p = 'sales';
-  $('store').hidden = ['onedrive', 'files', 'msgrules', 'places', 'soldout', 'codes', 'lab'].includes(p); // OneDrive、分店資料更新、官網售完、代碼對照、測試專區和門店無關
+  $('store').hidden = ['onedrive', 'files', 'library', 'msgrules', 'places', 'soldout', 'codes', 'lab'].includes(p); // OneDrive、檔案庫、分店資料更新、官網售完、代碼對照、測試專區和門店無關
   document.querySelectorAll('[data-nav]').forEach(a => a.dataset.nav === p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   renderGapAlert();
   const token = ++routeToken;
@@ -918,6 +918,10 @@ function oneDrivePage(q, alive) {
 }
 function filesPage(q, alive) {
   return createFilesPage({ call: oneDriveCall, callRaw: path => backendRaw('/onedrive/' + path), view: $('view'), head, isAlive: alive, path: q.path || '', go: path => setHash('files', { path }), goRules: () => setHash('msgrules', {}) }).show();
+}
+// 檔案庫：能進資料中心的帳號都看得到；管理員才有上傳、新增資料夾、移動。
+function libraryPage(q, alive) {
+  return createFilesPage({ library: true, manage: !!me.is_admin, call: (action, method, body) => backend('/library/' + action, method, body), callRaw: path => backendRaw('/library/' + path), view: $('view'), head, isAlive: alive, path: q.path || '', go: path => setHash('library', { path }) }).show();
 }
 function msgRulesPage(q, alive) {
   return createRulesPage({ call: oneDriveCall, view: $('view'), head, isAlive: alive, back: () => setHash('onedrive', {}) }).show();

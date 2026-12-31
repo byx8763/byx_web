@@ -29,7 +29,7 @@ li.top .place{font-size:1.25rem;font-weight:700;color:var(--color-text-strong)}
 .money strong{display:block;font-size:1.05rem;white-space:nowrap}
 li.top .money strong{font-size:1.2rem}
 .none{padding:24px;text-align:center;color:var(--color-text-muted)}
-@media(max-width:560px){.panel{padding:16px}.card{padding:12px}.card strong{font-size:1.2rem}.tools{width:100%}.tools button{flex:1}}
+@media(max-width:560px){.panel{padding:16px}.card{padding:12px}.card strong{font-size:1.05rem;white-space:nowrap}.tools{width:100%}.tools button{flex:1}}
 `;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = v => Number(v || 0).toLocaleString('zh-TW', { maximumFractionDigits: 0 });
@@ -63,7 +63,7 @@ export async function mount(ctx) {
     if (!view) return;
     const rows = buildRows(view, names, next), t = totals(rows);
     $('cards').innerHTML = `<div class="card"><span>營業額</span><strong>${money(t.sales)}</strong><small>${t.withSales} / ${t.stores} 家有資料${t.late ? `<br>含凌晨 0–2 點 ${num(t.late)}` : ''}</small></div>
-      <div class="card"><span>加上 FA、UE</span><strong>${money(t.total)}</strong><small>${t.withDelivery ? `FA ${num(t.fa)} · UE ${num(t.ue)}<br>${t.withDelivery} 家有外送資料` : 'FA、UE 今天還沒有資料'}</small></div>`;
+      <div class="card"><span>加上 FA、UE</span><strong>${money(t.total)}</strong><small>${t.withDelivery ? `FA ${num(t.fa)}<br>UE ${num(t.ue)}<br>${t.withDelivery} 家有外送資料` : 'FA、UE 今天還沒有資料'}</small></div>`;
     const q = $('search').value.trim().toLowerCase(), ranked = rank(rows, mode);
     const last = ranked.filter(r => r.place && r.place <= 10).at(-1);
     const shown = ranked.filter(r => !q || r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q));

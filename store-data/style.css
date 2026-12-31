@@ -276,6 +276,5 @@ table.dt .table-cell,table.dt .table-heading{padding-inline:.65rem}
   .pr-table thead{display:none}.pr-table,.pr-table tbody,.pr-table tr,.pr-table td.table-cell{display:block;width:100%}
   .pr-table tr{padding:10px 0;border-bottom:1px solid var(--color-line-divider)}.pr-table td.table-cell{border:0;padding:4px 0;height:auto}
 }
-/* 檔案庫：一般帳號沒有勾選欄；手機只留檔名和動作，檔名才不會被擠成一直排。 */
-.flist.readonly :is(th,td):first-child:not([colspan]){display:none}
+/* 檔案庫：手機只留檔名和動作，檔名才不會被擠成一直排。 */
 @media (max-width:720px){.flist.flib :is(th,td):nth-child(3),.flist.flib :is(th,td):nth-child(4){display:none}}

@@ -359,7 +359,7 @@ function setHash(p, obj, replace = false) {
 }
 const patch = (obj, replace = true) => setHash(page(), { ...params(), ...obj }, replace);
 const PAGES = { sales: salesPage, delivery: deliveryPage, d365: d365Page, pos: posPage, ignore: ignorePage, import: importPage, onedrive: oneDrivePage, files: filesPage, library: libraryPage, msgrules: msgRulesPage, places: placesPage, soldout: soldoutPage, codes: codesPage, lab: labPage };
-const ADMIN_PAGES = ['import', 'ignore', 'onedrive', 'files', 'msgrules', 'places', 'lab'];
+const ADMIN_PAGES = ['import', 'ignore', 'onedrive', 'files', 'library', 'msgrules', 'places', 'lab'];
 let routeToken = 0;
 async function route() {
   let p = page();
@@ -919,9 +919,9 @@ function oneDrivePage(q, alive) {
 function filesPage(q, alive) {
   return createFilesPage({ call: oneDriveCall, callRaw: path => backendRaw('/onedrive/' + path), view: $('view'), head, isAlive: alive, path: q.path || '', go: path => setHash('files', { path }), goRules: () => setHash('msgrules', {}) }).show();
 }
-// 檔案庫：能進資料中心的帳號都看得到；管理員才有上傳、新增資料夾、移動。
+// 檔案庫：OneDrive 裡獨立的「檔案庫」資料夾，只有管理員。
 function libraryPage(q, alive) {
-  return createFilesPage({ library: true, manage: !!me.is_admin, call: (action, method, body) => backend('/library/' + action, method, body), callRaw: path => backendRaw('/library/' + path), view: $('view'), head, isAlive: alive, path: q.path || '', go: path => setHash('library', { path }) }).show();
+  return createFilesPage({ library: true, call: (action, method, body) => backend('/library/' + action, method, body), callRaw: path => backendRaw('/library/' + path), view: $('view'), head, isAlive: alive, path: q.path || '', go: path => setHash('library', { path }) }).show();
 }
 function msgRulesPage(q, alive) {
   return createRulesPage({ call: oneDriveCall, view: $('view'), head, isAlive: alive, back: () => setHash('onedrive', {}) }).show();

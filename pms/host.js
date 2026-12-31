@@ -1,16 +1,17 @@
 /* The dashboards borrow the signed-in host's API; credentials stay in this window. */
 (() => {
   const pages = {delivery:['外送訂單','Foodpanda / UberEats 外送訂單','delivery-orders'],sales:['銷售報表','TC Sales 報表與多店比較','sales-dashboard'],product:['產品管理','預估下量、執行報表與產品設定','product-dashboard'],revenue:['營業額分析','每日營業額與每小時明細','revenue-analysis']};
+  if(RANKING_ON) pages.ranking=['今日營業額排行','12/31 門市排名與全市場加總','today-ranking'];
   const icon=key=>`<svg class="icon" aria-hidden="true"><use href="#i-${key}"/></svg>`;
   let generation = 0;
   const section = document.createElement('section');
   section.id = 'pmsPage'; section.hidden = true;
   document.querySelector('.shell').append(section);
   const group = document.createElement('div'); group.className = 'pms-menu';
-  group.innerHTML = '<p class="nav-label pms-menu-label">PMS 營運</p>'+Object.entries(pages).map(([key,[title]])=>`<button class="nav-item" data-page="${key}">${icon(key)}${title}</button>`).join('');
+  group.innerHTML = '<p class="nav-label pms-menu-label">PMS 營運</p>'+Object.entries(pages).map(([key,[title]])=>`<button class="nav-item" data-page="${key}">${icon(key==='ranking'?'star':key)}${title}</button>`).join('');
   document.querySelector('#sidebar nav').append(group);
   const shortcuts = document.querySelector('.shortcut-grid');
-  if(shortcuts) shortcuts.insertAdjacentHTML('beforeend',Object.entries(pages).map(([key,[title,description]])=>`<button class="shortcut" data-go="${key}"><strong>${icon(key)}${title}</strong><span>${description}</span></button>`).join(''));
+  if(shortcuts) shortcuts.insertAdjacentHTML('beforeend',Object.entries(pages).map(([key,[title,description]])=>`<button class="shortcut" data-go="${key}"><strong>${icon(key==='ranking'?'star':key)}${title}</strong><span>${description}</span></button>`).join(''));
   const style = document.createElement('link'); style.rel='stylesheet'; style.href=new URL('host.css?v=mui20261220',document.currentScript.src).href; document.head.append(style);
   const base = new URL('.',document.currentScript.src);
   // 看板在 shadow DOM 裡，Master UI 的元件 class 進不去；master.css 用繼承進來的 Master UI 變數做出同樣的外觀，載入一次後各看板共用。

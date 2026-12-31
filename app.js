@@ -123,10 +123,12 @@ async function backend(path, method='GET', body) {
 }
 /* ---------- 可瀏覽頁面：管理員在帳號管理勾選；主畫面一律可看 ---------- */
 // 員工資料頁分成兩個權限：staff（職級與訓練）、health（體檢），有其中一個就能進頁面，只看得到有權限的欄位。
-const GATED_PAGES = ['staff','coupons','restaurants','delivery','sales','product','revenue'];
+// 今日營業額排行只給 2026/12/31 用，1/2 起自動從選單消失；權限跟營業額分析相同。
+const RANKING_ON = Date.now() < Date.parse('2027-01-02T00:00:00+08:00');
+const GATED_PAGES = ['staff','coupons','restaurants','delivery','sales','product','revenue','ranking'];
 const PAGE_GROUPS = {hr:['staff'], pms:['delivery','sales','product','revenue']};
 const hasPermission = key => !!me.is_admin || !Array.isArray(me.pages) || me.pages.includes(key);
-function canView(page) { return !GATED_PAGES.includes(page) || hasPermission(page) || (page === 'staff' && hasPermission('health')); }
+function canView(page) { if (page === 'ranking') return RANKING_ON && hasPermission('revenue'); return !GATED_PAGES.includes(page) || hasPermission(page) || (page === 'staff' && hasPermission('health')); }
 function applyPageAccess() {
   // 用樣式隱藏沒有權限的選單、捷徑與主畫面卡片（含之後才產生的 PMS 選單）。
   let style = document.getElementById('pageAccessStyle');

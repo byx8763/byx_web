@@ -83,37 +83,37 @@ function homeGreeting() {
   const greeting = hour < 5 ? '晚安' : hour < 11 ? '早安' : hour < 18 ? '午安' : '晚安';
   return `${greeting}，今天是 ${now.getMonth() + 1} 月 ${now.getDate()} 日（週${'日一二三四五六'[now.getDay()]}）`;
 }
-// 主畫面「目前新品及促銷活動」：在資料中心「測試專區」設定，測試期間只有管理員看得到。
+// 主畫面「目前新品及促銷活動」：由管理員在資料中心「測試專區」設定。一般帳號沒有活動或讀不到時，整個區塊不顯示。
 const PROMO_PAGE = 'store-data/#lab?t=promos';
 let promoList = [], promoError = '', promoModel = null;
 async function loadPromos() {
   promoList = []; promoError = ''; $('homePromoCard').hidden = true;
-  if (me.is_admin) {
-    try {
-      promoModel ||= await import('./store-data/lab/promo-model.mjs?v=20270102a');
-      if (authMode === 'azure') promoList = await backend('/promos') || [];
-      else {
-        const {data,error} = await client.from('promo_periods').select('*');
-        if (error) throw ['42P01','PGRST205'].includes(error.code) ? new Error('資料表還沒建立，請先在 Supabase 執行 SQL') : error;
-        promoList = data;
-      }
-    } catch (e) { promoError = e.message; }
-    renderPromos();
-  }
+  // 設定與修改只有管理員看得到；其他帳號直接隱藏。
+  $('promoSettings').hidden = $('promoEdit').hidden = !me.is_admin;
+  try {
+    promoModel ||= await import('./store-data/lab/promo-model.mjs?v=20270102a');
+    if (authMode === 'azure') promoList = await backend('/promos') || [];
+    else {
+      const {data,error} = await client.from('promo_periods').select('*');
+      if (error) throw ['42P01','PGRST205'].includes(error.code) ? new Error('資料表還沒建立，請先在 Supabase 執行 SQL') : error;
+      promoList = data;
+    }
+  } catch (e) { promoError = e.message; }
+  renderPromos();
 }
 // 主畫面一直開著時，過了午夜就重新整理活動，結束的檔期立刻消失。
 let promoDay = '';
 setInterval(() => { const day = promoModel?.taipeiToday(); if (day && promoDay && day !== promoDay) renderPromos(); }, 30000);
 function renderPromos() {
-  let html;
+  let html = '';
   if (promoError) html = `<p class="blank">讀取失敗：${escapeText(promoError)}</p>`;
   else {
     const {KINDS, remindersOf, taipeiToday, rangeText, itemsText} = promoModel;
     promoDay = taipeiToday();
-    html = remindersOf(promoList, promoDay).map(({p,r}) => `<button type="button" class="reminder" aria-haspopup="dialog" data-promo="${escapeText(p.id)}"><span><strong>${escapeText(p.name)} · ${KINDS[p.kind]}</strong><small>${escapeText(rangeText(p))}　${escapeText(itemsText(p))}</small></span><span class="status ${r.state}">${r.label}</span></button>`).join('') || '<p class="blank">目前沒有新品或促銷活動。</p>';
+    html = remindersOf(promoList, promoDay).map(({p,r}) => `<button type="button" class="reminder" aria-haspopup="dialog" data-promo="${escapeText(p.id)}"><span><strong>${escapeText(p.name)} · ${KINDS[p.kind]}</strong><small>${escapeText(rangeText(p))}　${escapeText(itemsText(p))}</small></span><span class="status ${r.state}">${r.label}</span></button>`).join('');
   }
-  $('homePromos').innerHTML = html;
-  $('homePromoCard').hidden = false;
+  $('homePromos').innerHTML = html || '<p class="blank">目前沒有新品或促銷活動。</p>';
+  $('homePromoCard').hidden = !me.is_admin && (!!promoError || !html);
 }
 // 點活動：在主畫面直接跳出視窗看詳細資料，要修改才前往資料中心。
 $('homePromos').addEventListener('click', event => {

@@ -1,12 +1,12 @@
 /* 新品與促銷檔期設定（測試專區，只有管理員）：新增、修改、刪除檔期。
-   快開始或快結束的檔期會出現在管理平台主畫面的「待處理」。 */
-import { KINDS, REMIND_DAYS, MAX_ITEMS, taipeiToday, rangeText, stateOf, reminderOf, normalize } from './promo-model.mjs?v=20261230a';
+   開始前 7 天到結束日，檔期會顯示在管理平台主畫面的「待處理」。 */
+import { KINDS, SHOW_DAYS, MAX_ITEMS, taipeiToday, rangeText, stateOf, reminderOf, normalize } from './promo-model.mjs?v=20270102a';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATE = { active: ['進行中', 'badge-success'], upcoming: ['即將開始', 'badge-warning'], ended: ['已結束', ''] };
 const blankItem = () => ({ code: '', name: '', price: '' });
 
 export async function show({ view, params, isAlive, promos, backend }) {
-  let list = await promos.list(), filter = 'current', message = '', menu = null;
+  let list = await promos.list(), filter = params.tab === 'history' ? 'ended' : 'current', message = '', menu = null;
   if (!isAlive()) return;
   const today = taipeiToday();
   const linked = params.id && list.find(p => p.id === params.id);
@@ -15,20 +15,22 @@ export async function show({ view, params, isAlive, promos, backend }) {
   function table() {
     const count = { active: 0, upcoming: 0, ended: 0 };
     for (const p of list) count[stateOf(p, today)]++;
-    const tabs = [['current', `進行中與即將開始（${count.active + count.upcoming}）`], ['ended', `已結束（${count.ended}）`]];
+    const tabs = [['current', '', `目前檔期（${count.active + count.upcoming}）`], ['ended', '&tab=history', `歷史檔期（${count.ended}）`]];
     const rows = list.filter(p => (stateOf(p, today) === 'ended') === (filter === 'ended'))
       .sort((a, b) => filter === 'ended' ? b.end_date.localeCompare(a.end_date) : a.start_date.localeCompare(b.start_date));
-    view.innerHTML = `<div class="card">
-      <div class="sec-head"><h2>檔期</h2><button type="button" class="btn btn-primary" id="prAdd">新增檔期</button></div>
-      <p class="muted">快開始或快結束的檔期，會出現在管理平台主畫面的「待處理」。</p>
-      <div class="filters"><span class="segmented" role="group" aria-label="篩選">${tabs.map(([k, l]) => `<button type="button" class="segmented-item" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</span></div>
+    const history = filter === 'ended';
+    // 網址記住目前在哪一頁，重新整理或分享連結時會回到同一頁。
+    window.history.replaceState(null, '', '#lab?t=promos' + (history ? '&tab=history' : ''));
+    view.innerHTML = `<nav class="ct-tabs" aria-label="檔期頁面">${tabs.map(([k, q, l]) => `<a href="#lab?t=promos${q}" data-f="${k}" ${filter === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav><div class="card">
+      <div class="sec-head"><h2>${history ? '歷史檔期' : '目前檔期'}</h2>${history ? '' : '<button type="button" class="btn btn-primary" id="prAdd">新增檔期</button>'}</div>
+      <p class="muted">${history ? '過了結束日期的檔期會自動移到這裡。把結束日期往後改，就會回到目前檔期。' : `開始前 ${SHOW_DAYS} 天到結束日當天，檔期會顯示在管理平台主畫面的「待處理」；結束後移到歷史檔期。`}</p>
       <p class="status" role="status"${message ? '' : ' hidden'}>${esc(message)}</p>
       ${rows.length ? `<div class="table-wrap"><table class="table pr-table"><thead><tr class="table-row">${['檔期', '期間', '商品', '狀態', '操作'].map(h => `<th class="table-heading">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`
-        : `<p class="blank">${filter === 'ended' ? '沒有已結束的檔期' : '目前沒有檔期，按「新增檔期」開始設定'}</p>`}
+        : `<p class="blank">${filter === 'ended' ? '還沒有歷史檔期' : '目前沒有檔期，按「新增檔期」開始設定'}</p>`}
     </div>`;
     message = '';
-    view.querySelector('#prAdd').addEventListener('click', () => edit(null));
-    view.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { filter = b.dataset.f; table(); }));
+    view.querySelector('#prAdd')?.addEventListener('click', () => edit(null));
+    view.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); filter = b.dataset.f; table(); }));
     view.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => edit(list.find(p => p.id === b.dataset.edit))));
   }
   function row(p) {
@@ -36,7 +38,7 @@ export async function show({ view, params, isAlive, promos, backend }) {
     return `<tr class="table-row"><td class="table-cell"><span class="badge">${KINDS[p.kind]}</span> <strong>${esc(p.name)}</strong>${p.note ? `<span class="why">${esc(p.note)}</span>` : ''}</td>
       <td class="table-cell nowrap">${rangeText(p)}</td>
       <td class="table-cell">${p.items.map(i => `<span class="pr-item">${esc(i.name)}${i.price == null ? '' : ` <span class="dim">$${Number(i.price).toLocaleString('en-US')}</span>`}</span>`).join('')}</td>
-      <td class="table-cell nowrap"><span class="badge ${cls}">${label}</span>${r ? `<span class="why">${r.label}</span>` : ''}</td>
+      <td class="table-cell nowrap"><span class="badge ${cls}">${label}</span>${r && r.label !== '進行中' ? `<span class="why">${r.label.replace('進行中，', '')}</span>` : ''}</td>
       <td class="table-cell"><button type="button" class="btn btn-sm" data-edit="${esc(p.id)}" aria-label="修改 ${esc(p.name)}">修改</button></td></tr>`;
   }
 
@@ -44,7 +46,6 @@ export async function show({ view, params, isAlive, promos, backend }) {
     // 新增時先產生 id，連按兩次或重試也只會存成一筆。
     const id = p?.id || crypto.randomUUID();
     let items = p ? p.items.map(i => ({ ...i, price: i.price ?? '' })) : [blankItem()];
-    const days = [...new Set([...REMIND_DAYS, p?.remind_days ?? 7])].sort((a, b) => a - b);
     view.innerHTML = `<form class="card pr-form" id="prForm" novalidate>
       <h2>${p ? '修改檔期' : '新增檔期'}</h2>
       <div class="pr-grid">
@@ -52,8 +53,8 @@ export async function show({ view, params, isAlive, promos, backend }) {
         <label class="field pr-wide">檔期名稱<input class="input" name="name" maxlength="60" value="${esc(p?.name)}" placeholder="例如 春節分享餐"></label>
         <label class="field">開始日期<input class="input" type="date" name="start_date" value="${esc(p?.start_date)}"></label>
         <label class="field">結束日期（沒有就留空）<input class="input" type="date" name="end_date" value="${esc(p?.end_date)}"></label>
-        <label class="field">主畫面提醒<select class="select" name="remind_days">${days.map(d => `<option value="${d}" ${d === (p?.remind_days ?? 7) ? 'selected' : ''}>${d ? `開始前和結束前 ${d} 天` : '只在開始和結束當天'}</option>`).join('')}</select></label>
       </div>
+      <p class="muted pr-hint">開始前 ${SHOW_DAYS} 天會出現在管理平台主畫面，結束日過後自動消失；沒有結束日期的會一直顯示。</p>
       <h3 class="pr-sub">商品</h3>
       <p class="muted" id="prHint">可以自己輸入。</p>
       <div id="prItems"></div><datalist id="prMenu"></datalist>
@@ -79,15 +80,15 @@ export async function show({ view, params, isAlive, promos, backend }) {
       el.querySelector('[data-k=code]').value = hit.code; el.querySelector('[data-k=price]').value = hit.price ?? '';
     });
     form.querySelector('#prCancel').addEventListener('click', table);
-    const run = async (work, done) => {
+    const run = async (work, done, next = filter) => { // next：存檔後要顯示的頁面（依檔期是否已結束）
       const buttons = form.querySelectorAll('button'); error.textContent = ''; buttons.forEach(b => { b.disabled = true; });
-      try { await work(); list = await promos.list(); if (!isAlive()) return; message = done; table(); }
+      try { await work(); list = await promos.list(); if (!isAlive()) return; message = done; filter = next; table(); }
       catch (err) { buttons.forEach(b => { b.disabled = false; }); error.textContent = err.message; }
     };
     form.addEventListener('submit', e => {
       e.preventDefault(); read();
       let data; try { data = normalize({ ...Object.fromEntries(new FormData(form)), id, items }); } catch (err) { error.textContent = err.message; return; }
-      run(() => promos.save(data), `✓ 已儲存「${data.name}」`).then(() => { if (stateOf(data, today) === 'ended' && isAlive() && filter !== 'ended' && !view.querySelector('#prForm')) { filter = 'ended'; message = `✓ 已儲存「${data.name}」`; table(); } });
+      run(() => promos.save(data), `✓ 已儲存「${data.name}」`, stateOf(data, today) === 'ended' ? 'ended' : 'current');
     });
     // 第一下先改成確認文字，再按一次才刪除。
     form.querySelector('#prDelete')?.addEventListener('click', e => {

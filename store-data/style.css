@@ -266,7 +266,7 @@ table.dt .table-cell,table.dt .table-heading{padding-inline:.65rem}
 /* 新品與促銷檔期（測試專區） */
 .pr-form{display:flex;flex-direction:column;gap:14px}.pr-form .input,.pr-form .select{width:100%}
 .pr-form textarea.input{height:auto;padding:8px 12px;font:inherit;font-size:var(--font-size-control);resize:vertical}
-.pr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.pr-wide{grid-column:span 2}
+.pr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.pr-wide{grid-column:span 1}.pr-hint{margin:-4px 0 0}
 .pr-sub{margin:6px 0 -10px;font-size:.95rem;font-weight:600;color:var(--color-text-strong)}
 .pr-row{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
 .pr-table td.table-cell{white-space:normal;vertical-align:top}.pr-table td.nowrap{white-space:nowrap}.pr-item{display:block}

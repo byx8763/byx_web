@@ -13,7 +13,7 @@ import { createPlacesPage } from './places-page.mjs?v=20261219a';
 import { createSoldoutPage } from './soldout-page.mjs?v=20261220a';
 import { createSoldoutSettings } from './soldout-settings.mjs?v=20261220a';
 import { createCodesPage } from './codes-page.mjs?v=20261219a';
-import { createLabPage } from './lab-page.mjs?v=20261230c';
+import { createLabPage } from './lab-page.mjs?v=20270102a';
 const ic = n => `<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 import { chartCore, chartForms } from '../vendor/master-ui/behaviors/chart-core.js?v=2.4.0';
 import { chartCartesian } from '../vendor/master-ui/behaviors/chart-cartesian.js?v=2.4.0';

@@ -103,7 +103,10 @@ button.kpi-card:focus-visible{outline:2px solid var(--color-focus);outline-offse
 .home-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
 .reminders{margin-top:10px;display:flex;flex-direction:column}
 .reminder{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;text-align:start;padding:12px 4px;border:0;border-bottom:1px solid var(--color-line-divider);background:none;color:var(--color-text-body);font:inherit;cursor:pointer;border-radius:0}
-a.reminder{text-decoration:none}
+.promo-info{margin:14px 0 0;display:flex;flex-direction:column;gap:10px}.promo-info div{display:grid;grid-template-columns:4em minmax(0,1fr);gap:12px;align-items:baseline}
+.promo-info dt{color:var(--color-text-muted);font-size:.86rem}.promo-info dd{margin:0;color:var(--color-text-strong);overflow-wrap:anywhere}.promo-info .status{margin-top:0}.promo-note{white-space:pre-wrap}
+.promo-items{list-style:none;margin:4px 0 0;padding:0;max-height:40vh;overflow-y:auto}.promo-items li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--color-line-divider)}
+.promo-items li:last-child{border-bottom:0}.promo-items strong{color:var(--color-text-strong);font-weight:600;overflow-wrap:anywhere}.promo-items small{display:block;color:var(--color-text-muted);font-size:.8rem}
 .reminder:last-child{border-bottom:0}
 .reminder:hover{background:var(--color-surface-chip)}
 .reminder strong{color:var(--color-text-strong);font-weight:600}

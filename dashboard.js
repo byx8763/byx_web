@@ -110,11 +110,24 @@ function renderPromos() {
   else {
     const {KINDS, remindersOf, taipeiToday, rangeText, itemsText} = promoModel;
     promoDay = taipeiToday();
-    html = remindersOf(promoList, promoDay).map(({p,r}) => `<a class="reminder" href="${PROMO_PAGE}&id=${encodeURIComponent(p.id)}"><span><strong>${escapeText(p.name)} · ${KINDS[p.kind]}</strong><small>${escapeText(rangeText(p))}　${escapeText(itemsText(p))}</small></span><span class="status ${r.state}">${r.label}</span></a>`).join('') || '<p class="blank">目前沒有新品或促銷活動。</p>';
+    html = remindersOf(promoList, promoDay).map(({p,r}) => `<button type="button" class="reminder" aria-haspopup="dialog" data-promo="${escapeText(p.id)}"><span><strong>${escapeText(p.name)} · ${KINDS[p.kind]}</strong><small>${escapeText(rangeText(p))}　${escapeText(itemsText(p))}</small></span><span class="status ${r.state}">${r.label}</span></button>`).join('') || '<p class="blank">目前沒有新品或促銷活動。</p>';
   }
   $('homePromos').innerHTML = html;
   $('homePromoCard').hidden = false;
 }
+// 點活動：在主畫面直接跳出視窗看詳細資料，要修改才前往資料中心。
+$('homePromos').addEventListener('click', event => {
+  const button = event.target.closest('[data-promo]'), p = button && promoList.find(x => x.id === button.dataset.promo); if (!p) return;
+  const {KINDS, reminderOf, taipeiToday, rangeText} = promoModel, r = reminderOf(p, taipeiToday());
+  $('promoTitle').textContent = p.name;
+  $('promoBody').innerHTML = `<dl class="promo-info"><div><dt>類型</dt><dd>${KINDS[p.kind]}</dd></div><div><dt>期間</dt><dd>${escapeText(rangeText(p))}</dd></div>${r ? `<div><dt>狀態</dt><dd><span class="status ${r.state}">${r.label}</span></dd></div>` : ''}${p.note ? `<div><dt>備註</dt><dd class="promo-note">${escapeText(p.note)}</dd></div>` : ''}</dl>
+    <p class="sub-label">商品（${p.items.length} 項）</p><ul class="promo-items">${p.items.map(i => `<li><span><strong>${escapeText(i.name)}</strong>${i.code ? `<small>${escapeText(i.code)}</small>` : ''}</span><span>${i.price == null ? '—' : '$' + Number(i.price).toLocaleString('en-US')}</span></li>`).join('')}</ul>`;
+  $('promoEdit').href = `${PROMO_PAGE}&id=${encodeURIComponent(p.id)}`;
+  $('promoDialog').showModal();
+});
+$('promoClose').onclick = $('promoDone').onclick = () => $('promoDialog').close();
+// 點視窗外面也會關閉。
+$('promoDialog').addEventListener('click', event => { if (event.target !== $('promoDialog')) return; const box = $('promoDialog').getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) $('promoDialog').close(); });
 function renderHome() {
   const items = []; let soon = 0, overdue = 0, longest = 0;
   for (const e of employees) {

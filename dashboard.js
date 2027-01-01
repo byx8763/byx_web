@@ -90,7 +90,7 @@ async function loadPromos() {
   promoList = []; promoError = '';
   if (me.is_admin) {
     try {
-      promoModel ||= await import('./store-data/lab/promo-model.mjs?v=20261230a');
+      promoModel ||= await import('./store-data/lab/promo-model.mjs?v=20270102a');
       if (authMode === 'azure') promoList = await backend('/promos') || [];
       else {
         const {data,error} = await client.from('promo_periods').select('*');
@@ -101,11 +101,15 @@ async function loadPromos() {
   }
   renderHome();
 }
+// 主畫面一直開著時，過了午夜就重新整理提醒，結束的檔期立刻消失。
+let promoDay = '';
+setInterval(() => { const day = promoModel?.taipeiToday(); if (day && promoDay && day !== promoDay) renderHome(); }, 30000);
 function promoReminderHtml() {
   if (promoError) return `<p class="hint">檔期提醒讀取失敗：${escapeText(promoError)}</p>`;
   if (!promoList.length) return '';
   const {KINDS, remindersOf, taipeiToday, rangeText, itemsText} = promoModel;
-  return remindersOf(promoList, taipeiToday()).map(({p,r}) => `<a class="reminder" href="${PROMO_PAGE}&id=${encodeURIComponent(p.id)}"><span><strong>${escapeText(p.name)} · ${KINDS[p.kind]}檔期</strong><small>${escapeText(rangeText(p))}　${escapeText(itemsText(p))}</small></span><span class="status ${r.state}">${r.label}</span></a>`).join('');
+  promoDay = taipeiToday();
+  return remindersOf(promoList, promoDay).map(({p,r}) => `<a class="reminder" href="${PROMO_PAGE}&id=${encodeURIComponent(p.id)}"><span><strong>${escapeText(p.name)} · ${KINDS[p.kind]}檔期</strong><small>${escapeText(rangeText(p))}　${escapeText(itemsText(p))}</small></span><span class="status ${r.state}">${r.label}</span></a>`).join('');
 }
 function renderHome() {
   const items = []; let soon = 0, overdue = 0, longest = 0;

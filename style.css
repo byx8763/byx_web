@@ -151,7 +151,9 @@ td small{display:block;color:var(--color-text-muted);margin-top:4px;font-size:.8
 .staff-warn p{display:flex;gap:8px;align-items:center;margin:0}
 .staff-warn b{font-weight:700}
 .staff-warn.soft{background:color-mix(in oklch,var(--color-warning) 14%,var(--color-surface-raised));color:var(--color-text-strong);box-shadow:0 0 0 1px color-mix(in oklch,var(--color-warning) 35%,transparent) inset}
-.staff-warn.soft p{flex-wrap:wrap}.staff-warn.soft span{flex:1;min-width:200px}
+.staff-warn.action p{flex-wrap:wrap}.staff-warn.action span{flex:1;min-width:200px}
+#staffPermitRow[hidden]{display:none}
+.permits div+div{margin-top:6px}.permits .status{display:flex;width:fit-content}
 .form-missing{background:color-mix(in oklch,var(--color-warning) 14%,var(--color-surface-raised));color:var(--color-text-strong);box-shadow:0 0 0 1px color-mix(in oklch,var(--color-warning) 35%,transparent) inset;border-radius:10px;padding:10px 14px;font-size:.88rem;margin-top:12px}
 .form-missing:empty{display:none}
 .staff-table table{min-width:980px}

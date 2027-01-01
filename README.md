@@ -11,7 +11,7 @@
 
 | 位置 | 內容 |
 | --- | --- |
-| `index.html`、`app.js`、`dashboard.js`、`staff.js`、`staff-import.js`、`style.css` | 管理平台：登入、主畫面、員工資料（職級、訓練、生日、體檢、批次匯入、匯出） |
+| `index.html`、`app.js`、`dashboard.js`、`staff.js`、`staff-import.js`、`style.css` | 管理平台：登入、主畫面、員工資料（職級、訓練、生日、體檢、外籍證件效期、批次匯入、匯出） |
 | `samples/` | 網站上提供下載的匯入範例檔 |
 | `pms/today-ranking/` | 今日營業額排行，只給 2026/12/31 用；選單到 2027/1/2 自動消失（`app.js` 的 `RANKING_ON`），之後可移除 |
 | `accounts/`、`coupons/`、`restaurants/`、`pms/` | 管理平台的帳號與登入紀錄、優惠券、餐廳資料、PMS 看板 |

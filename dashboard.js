@@ -112,7 +112,7 @@ function renderHome() {
   for (const e of employees) {
     const {age, labor, food} = examsFor(e), state = overallState(labor, food);
     if (state === 'overdue') overdue++; else if (state === 'soon') soon++;
-    for (const [type, date, years, result] of [['勞工體檢',e.labor_exam_date,age>=65?1:age>=40?3:5,labor],['供膳體檢',e.food_exam_date,1,food]]) {
+    for (const [type, date, years, result] of [['勞工體檢',e.labor_exam_date,laborYears(age),labor],['供膳體檢',e.food_exam_date,1,food]]) {
       if (!result.due) continue;
       const deadline = addYears(date, years);
       items.push({e,type,result,deadline});

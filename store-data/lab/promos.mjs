@@ -1,5 +1,5 @@
 /* 新品與促銷檔期設定（測試專區，只有管理員）：新增、修改、刪除檔期。
-   開始前 7 天到結束日，檔期會顯示在管理平台主畫面的「待處理」。 */
+   開始前 7 天到結束日，檔期會顯示在管理平台主畫面的「目前新品及促銷活動」。 */
 import { KINDS, SHOW_DAYS, MAX_ITEMS, taipeiToday, rangeText, stateOf, reminderOf, normalize } from './promo-model.mjs?v=20270102a';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATE = { active: ['進行中', 'badge-success'], upcoming: ['即將開始', 'badge-warning'], ended: ['已結束', ''] };
@@ -23,7 +23,7 @@ export async function show({ view, params, isAlive, promos, backend }) {
     window.history.replaceState(null, '', '#lab?t=promos' + (history ? '&tab=history' : ''));
     view.innerHTML = `<nav class="ct-tabs" aria-label="檔期頁面">${tabs.map(([k, q, l]) => `<a href="#lab?t=promos${q}" data-f="${k}" ${filter === k ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav><div class="card">
       <div class="sec-head"><h2>${history ? '歷史檔期' : '目前檔期'}</h2>${history ? '' : '<button type="button" class="btn btn-primary" id="prAdd">新增檔期</button>'}</div>
-      <p class="muted">${history ? '過了結束日期的檔期會自動移到這裡。把結束日期往後改，就會回到目前檔期。' : `開始前 ${SHOW_DAYS} 天到結束日當天，檔期會顯示在管理平台主畫面的「待處理」；結束後移到歷史檔期。`}</p>
+      <p class="muted">${history ? '過了結束日期的檔期會自動移到這裡。把結束日期往後改，就會回到目前檔期。' : `開始前 ${SHOW_DAYS} 天到結束日當天，檔期會顯示在管理平台主畫面的「目前新品及促銷活動」；結束後移到歷史檔期。`}</p>
       <p class="status" role="status"${message ? '' : ' hidden'}>${esc(message)}</p>
       ${rows.length ? `<div class="table-wrap"><table class="table pr-table"><thead><tr class="table-row">${['檔期', '期間', '商品', '狀態', '操作'].map(h => `<th class="table-heading">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`
         : `<p class="blank">${filter === 'ended' ? '還沒有歷史檔期' : '目前沒有檔期，按「新增檔期」開始設定'}</p>`}

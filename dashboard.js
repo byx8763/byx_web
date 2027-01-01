@@ -83,11 +83,11 @@ function homeGreeting() {
   const greeting = hour < 5 ? '晚安' : hour < 11 ? '早安' : hour < 18 ? '午安' : '晚安';
   return `${greeting}，今天是 ${now.getMonth() + 1} 月 ${now.getDate()} 日（週${'日一二三四五六'[now.getDay()]}）`;
 }
-// 新品與促銷檔期提醒：在資料中心「測試專區」設定，測試期間只有管理員看得到。
+// 主畫面「目前新品及促銷活動」：在資料中心「測試專區」設定，測試期間只有管理員看得到。
 const PROMO_PAGE = 'store-data/#lab?t=promos';
 let promoList = [], promoError = '', promoModel = null;
 async function loadPromos() {
-  promoList = []; promoError = '';
+  promoList = []; promoError = ''; $('homePromoCard').hidden = true;
   if (me.is_admin) {
     try {
       promoModel ||= await import('./store-data/lab/promo-model.mjs?v=20270102a');
@@ -98,18 +98,22 @@ async function loadPromos() {
         promoList = data;
       }
     } catch (e) { promoError = e.message; }
+    renderPromos();
   }
-  renderHome();
 }
-// 主畫面一直開著時，過了午夜就重新整理提醒，結束的檔期立刻消失。
+// 主畫面一直開著時，過了午夜就重新整理活動，結束的檔期立刻消失。
 let promoDay = '';
-setInterval(() => { const day = promoModel?.taipeiToday(); if (day && promoDay && day !== promoDay) renderHome(); }, 30000);
-function promoReminderHtml() {
-  if (promoError) return `<p class="hint">檔期提醒讀取失敗：${escapeText(promoError)}</p>`;
-  if (!promoList.length) return '';
-  const {KINDS, remindersOf, taipeiToday, rangeText, itemsText} = promoModel;
-  promoDay = taipeiToday();
-  return remindersOf(promoList, promoDay).map(({p,r}) => `<a class="reminder" href="${PROMO_PAGE}&id=${encodeURIComponent(p.id)}"><span><strong>${escapeText(p.name)} · ${KINDS[p.kind]}檔期</strong><small>${escapeText(rangeText(p))}　${escapeText(itemsText(p))}</small></span><span class="status ${r.state}">${r.label}</span></a>`).join('');
+setInterval(() => { const day = promoModel?.taipeiToday(); if (day && promoDay && day !== promoDay) renderPromos(); }, 30000);
+function renderPromos() {
+  let html;
+  if (promoError) html = `<p class="blank">讀取失敗：${escapeText(promoError)}</p>`;
+  else {
+    const {KINDS, remindersOf, taipeiToday, rangeText, itemsText} = promoModel;
+    promoDay = taipeiToday();
+    html = remindersOf(promoList, promoDay).map(({p,r}) => `<a class="reminder" href="${PROMO_PAGE}&id=${encodeURIComponent(p.id)}"><span><strong>${escapeText(p.name)} · ${KINDS[p.kind]}</strong><small>${escapeText(rangeText(p))}　${escapeText(itemsText(p))}</small></span><span class="status ${r.state}">${r.label}</span></a>`).join('') || '<p class="blank">目前沒有新品或促銷活動。</p>';
+  }
+  $('homePromos').innerHTML = html;
+  $('homePromoCard').hidden = false;
 }
 function renderHome() {
   const items = []; let soon = 0, overdue = 0, longest = 0;
@@ -131,9 +135,7 @@ function renderHome() {
   items.push(...permits.filter(p => p.deadline)); items.sort((a,b) => a.deadline - b.deadline);
   items.push(...permits.filter(p => !p.deadline));
   const training = hasPermission('staff') ? trainingReminders() : [];
-  const promos = promoReminderHtml();
-  $('homeRemindersNote').textContent = promos ? '檔期在最上面，其餘依到期日排序' : '依到期日排序';
-  $('homeReminders').innerHTML = items.length + training.length || promos ? promos + items.map(({e,type,result}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${type}</strong><small>${result.text ? `到期日：${escapeText(result.text)}` : '外籍勞工，請補上效期'}</small></span><span class="status ${result.state}">${escapeText(result.label)}</span></button>`).join('') +
+  $('homeReminders').innerHTML = items.length + training.length ? items.map(({e,type,result}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${type}</strong><small>${result.text ? `到期日：${escapeText(result.text)}` : '外籍勞工，請補上效期'}</small></span><span class="status ${result.state}">${escapeText(result.label)}</span></button>`).join('') +
     training.map(({e,label,rule}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${label}</strong><small>${escapeText(rule)}</small></span><span class="status overdue">訓練未完成</span></button>`).join('') : '<p class="blank">目前沒有待處理事項。</p>';
   renderCouponKpi();
 }

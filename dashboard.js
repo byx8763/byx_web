@@ -123,10 +123,13 @@ function renderHome() {
   $('kpiOverdueNote').textContent = overdue ? `人，最久約 ${longest} 天` : '人';
   items.sort((a,b) => a.deadline - b.deadline);
   if (!hasPermission('health')) items.length = 0;
+  const permits = hasPermission('health') ? employees.flatMap(e => permitsDue(e).map(p => ({e, type:p.name, result:p, deadline:p.date ? addYears(p.date, 0) : null}))) : [];
+  items.push(...permits.filter(p => p.deadline)); items.sort((a,b) => a.deadline - b.deadline);
+  items.push(...permits.filter(p => !p.deadline));
   const training = hasPermission('staff') ? trainingReminders() : [];
   const promos = promoReminderHtml();
   $('homeRemindersNote').textContent = promos ? '檔期在最上面，其餘依到期日排序' : '依到期日排序';
-  $('homeReminders').innerHTML = items.length + training.length || promos ? promos + items.map(({e,type,result}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${type}</strong><small>到期日：${escapeText(result.text)}</small></span><span class="status ${result.state}">${escapeText(result.label)}</span></button>`).join('') +
+  $('homeReminders').innerHTML = items.length + training.length || promos ? promos + items.map(({e,type,result}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${type}</strong><small>${result.text ? `到期日：${escapeText(result.text)}` : '外籍勞工，請補上效期'}</small></span><span class="status ${result.state}">${escapeText(result.label)}</span></button>`).join('') +
     training.map(({e,label,rule}) => `<button type="button" class="reminder" data-employee="${escapeText(e.id)}"><span><strong>${escapeText(e.name)} · ${label}</strong><small>${escapeText(rule)}</small></span><span class="status overdue">訓練未完成</span></button>`).join('') : '<p class="blank">目前沒有待處理事項。</p>';
   renderCouponKpi();
 }

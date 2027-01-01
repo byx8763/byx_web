@@ -2,8 +2,8 @@
    同一間店已有相同員工編號就更新（空白欄位維持原值），沒有就新增。檔案只在瀏覽器讀取，不會上傳。 */
 (() => {
   const TRAIN_BY_LABEL = Object.fromEntries(STAFF_TRAININGS.map(([code, label]) => [label, code]));
-  const COLUMNS = ['員工編號','姓名','店號','職級','生日','年齡','勞工體檢日期','供膳體檢日期', ...Object.keys(TRAIN_BY_LABEL)];
-  const FIELD_LABELS = {name:'姓名', rank:'職級', birthday:'生日', age_at_entry:'年齡', labor_exam_date:'勞工體檢', food_exam_date:'供膳體檢', trainings:'訓練'};
+  const COLUMNS = ['員工編號','姓名','店號','職級','生日','年齡','勞工體檢日期','供膳體檢日期', ...Object.keys(TRAIN_BY_LABEL),'外籍勞工','工作證效期','居留證效期'];
+  const FIELD_LABELS = {name:'姓名', rank:'職級', birthday:'生日', age_at_entry:'年齡', labor_exam_date:'勞工體檢', food_exam_date:'供膳體檢', is_foreign:'外籍勞工', work_permit_expiry:'工作證效期', residence_permit_expiry:'居留證效期', trainings:'訓練'};
   const MAX_ROWS = 2000;
   let plan = [], running = false;
 
@@ -103,6 +103,17 @@
         else row_[field] = value;
       };
       if (canHealth) { date('勞工體檢日期', 'labor_exam_date'); date('供膳體檢日期', 'food_exam_date'); }
+      if (canHealth) {
+        // 只填效期、沒填「外籍勞工」時當作是；填「否」會清掉兩個效期。
+        const flag = textOf(get('外籍勞工')), foreign = flag ? doneOf(flag) : null;
+        const before = errors.length; date('工作證效期', 'work_permit_expiry'); date('居留證效期', 'residence_permit_expiry');
+        const filled = textOf(get('工作證效期')) || textOf(get('居留證效期'));
+        if (flag && foreign === null) errors.push('外籍勞工請填「是」或「否」');
+        else if (foreign === false && filled) errors.push('填了證件效期，外籍勞工就不能填「否」');
+        else if (foreign === false) { row_.is_foreign = false; if (current) Object.assign(row_, {work_permit_expiry:null, residence_permit_expiry:null}); }
+        else if (foreign || filled) row_.is_foreign = true;
+        if (errors.length === before) { const due = permitsDue({...current, ...row_}).map(p => p.name + p.label); if (due.length) notes.push(due.join('、')); }
+      }
       if (canHealth || !current) {
         date('生日', 'birthday', true);
         const age = textOf(get('年齡')), birthday = row_.birthday || current?.birthday;
@@ -117,7 +128,7 @@
       }
       let status = 'new', changed = [];
       if (current) {
-        const same_ = (k, v) => k === 'trainings' ? JSON.stringify(STAFF_TRAININGS.map(([c]) => c).filter(c => trainingsOf(current).includes(c))) === JSON.stringify(v) : (current[k] ?? '') === v;
+        const same_ = (k, v) => k === 'trainings' ? JSON.stringify(STAFF_TRAININGS.map(([c]) => c).filter(c => trainingsOf(current).includes(c))) === JSON.stringify(v) : k === 'is_foreign' ? !!current[k] === v : (current[k] ?? '') === (v ?? '');
         if (row_.birthday === (current.birthday || undefined)) { delete row_.birthday; if (current.birthday) { delete row_.age_at_entry; delete row_.age_entry_year; } }
         for (const k of Object.keys(row_)) if (k !== 'age_entry_year' && k !== 'age_at_entry' && same_(k, row_[k])) delete row_[k];
         changed = Object.keys(row_).filter(k => FIELD_LABELS[k] && !(k === 'age_at_entry' && row_.birthday)).map(k => FIELD_LABELS[k]);

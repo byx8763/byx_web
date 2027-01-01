@@ -43,6 +43,13 @@ const laborYears = age => age >= 65 ? 1 : age >= 40 ? 3 : 5;
 // 年齡沒填就不知道勞工體檢幾年一次：超過最長的 5 年一定逾期，其餘不推估到期日。
 function laborExam(date, age) { const result = exam(date, laborYears(age)); return !date || age !== null || result.state === 'overdue' ? result : {text:'', state:'', label:'填年齡後才能算', due:false}; }
 function examsFor(e) { const age=currentAge(e); return {age, labor:laborExam(e.labor_exam_date, age), food:exam(e.food_exam_date,1)}; }
+// 外籍勞工的工作證和居留證：效期當天仍有效；未填、30 天內到期（比照體檢）、已過期都要提醒。
+const PERMITS = [['work_permit_expiry','工作證'],['residence_permit_expiry','居留證']];
+function permitsOf(e) {
+  if (!e.is_foreign) return [];
+  return PERMITS.map(([field, name]) => { const date = e[field] || ''; return {name, date, ...(date ? exam(date, 0) : {text:'', state:'soon', label:'效期未填', due:true})}; });
+}
+const permitsDue = e => permitsOf(e).filter(p => p.due);
 // 沒填也能儲存、只提醒要補的資料。
 function missingInfo(e) { return [currentAge(e) === null && '生日或年齡', !e.labor_exam_date && '勞工體檢日期', !e.food_exam_date && '供膳體檢日期'].filter(Boolean); }
 function overallState(labor, food) { return [labor,food].some(x=>x.state==='overdue') ? 'overdue' : [labor,food].some(x=>x.state==='soon') ? 'soon' : ''; }

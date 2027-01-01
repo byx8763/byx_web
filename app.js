@@ -11,10 +11,10 @@ let me = {...ADMIN_ME};
 const notice = message => { $('notice').textContent = message || ''; };
 const escapeText = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
-// 有生日就算實際年齡；沒有的用登記時的年齡，每年 1 月 1 日加一歲。
+// 有生日就算實際年齡；沒有的用登記時的年齡，每年 1 月 1 日加一歲；兩者都沒填是 null。
 function ageFromBirthday(birthday) { const today = localToday(); return Number(today.slice(0,4)) - Number(birthday.slice(0,4)) - (today.slice(5) < birthday.slice(5) ? 1 : 0); }
-function currentAge(e) { return e.birthday ? ageFromBirthday(e.birthday) : Number(e.age_at_entry) + new Date().getFullYear() - e.age_entry_year; }
-function ageFields(age, birthday) { return {age_at_entry: birthday ? ageFromBirthday(birthday) : Number(age), age_entry_year: new Date().getFullYear()}; }
+function currentAge(e) { return e.birthday ? ageFromBirthday(e.birthday) : e.age_at_entry == null ? null : Number(e.age_at_entry) + new Date().getFullYear() - e.age_entry_year; }
+function ageFields(age, birthday) { if (!birthday && String(age ?? '').trim() === '') return {age_at_entry:null, age_entry_year:null}; return {age_at_entry: birthday ? ageFromBirthday(birthday) : Number(age), age_entry_year: new Date().getFullYear()}; }
 function addYears(date, years) { const [y,m,d] = date.split('-').map(Number); const last = new Date(y + years, m, 0).getDate(); return new Date(y + years, m - 1, Math.min(d,last)); }
 function exam(date, years) { if (!date) return { text:'未填寫', state:'', due:false }; const deadline = addYears(date, years); const today = new Date(); today.setHours(0,0,0,0); const days = Math.round((Date.UTC(deadline.getFullYear(),deadline.getMonth(),deadline.getDate()) - Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())) / 86400000); return { text: deadline.toLocaleDateString('zh-TW'), state: days < 0 ? 'overdue' : days <= 30 ? 'soon' : '', label: days < 0 ? `已逾期 ${-days} 天` : days === 0 ? '今日到期' : days <= 30 ? `剩餘 ${days} 天` : '正常', due: days <= 30 }; }
 /* ---------- 員工所屬店 ---------- */
@@ -39,7 +39,12 @@ function fillStoreSelect(select, current) {
   select.value = current || (me.is_admin ? '' : list[0] || '');
   select.closest('label').hidden = !me.is_admin && list.length <= 1;
 }
-function examsFor(e) { const age=currentAge(e); return {age, labor:exam(e.labor_exam_date, age>=65?1:age>=40?3:5), food:exam(e.food_exam_date,1)}; }
+const laborYears = age => age >= 65 ? 1 : age >= 40 ? 3 : 5;
+// 年齡沒填就不知道勞工體檢幾年一次：超過最長的 5 年一定逾期，其餘不推估到期日。
+function laborExam(date, age) { const result = exam(date, laborYears(age)); return !date || age !== null || result.state === 'overdue' ? result : {text:'', state:'', label:'填年齡後才能算', due:false}; }
+function examsFor(e) { const age=currentAge(e); return {age, labor:laborExam(e.labor_exam_date, age), food:exam(e.food_exam_date,1)}; }
+// 沒填也能儲存、只提醒要補的資料。
+function missingInfo(e) { return [currentAge(e) === null && '生日或年齡', !e.labor_exam_date && '勞工體檢日期', !e.food_exam_date && '供膳體檢日期'].filter(Boolean); }
 function overallState(labor, food) { return [labor,food].some(x=>x.state==='overdue') ? 'overdue' : [labor,food].some(x=>x.state==='soon') ? 'soon' : ''; }
 
 /* ---------- 逾時與 Supabase 可用性 ---------- */

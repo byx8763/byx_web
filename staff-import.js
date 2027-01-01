@@ -110,7 +110,10 @@
         else if (age) {
           if (!/^\d{1,3}$/.test(age) || Number(age) > 120) errors.push(`年齡「${age}」不正確`);
           else if (!current || Number(age) !== currentAge(current)) Object.assign(row_, ageFields(age, null));
-        } else if (!current && !textOf(get('生日'))) errors.push('生日和年齡至少填一個');
+        }
+        // 沒填只提醒，照樣可以匯入；已經報錯的欄位不重複提醒。
+        const miss = missingInfo({...current, ...row_}).filter(l => canHealth ? !(l === '生日或年齡' ? ['生日','年齡'] : [l]).some(c => textOf(get(c))) : l === '生日或年齡' && !textOf(get('生日')) && !age);
+        if (miss.length) notes.push(`還沒填：${miss.join('、')}，可以之後再補`);
       }
       let status = 'new', changed = [];
       if (current) {

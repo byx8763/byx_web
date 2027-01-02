@@ -89,15 +89,11 @@ async function showCatering() {
     const [host] = await Promise.all([import('./catering/host.mjs?v=20270102a'), window.StoreDirectory.ready]);
     if (turn !== cateringTurn) return;
     cateringHost = host;
-    const stores = Object.fromEntries(window.StoreDirectory.codes().map(code => [code, window.StoreDirectory.shortName(code)]));
+    const stores = Object.fromEntries((me.is_admin ? window.StoreDirectory.codes() : me.stores || []).map(code => [code, window.StoreDirectory.shortName(code)]));
     if (!Object.keys(stores).length) throw new Error('門店清單載入失敗，請重新整理');
     await host.open({section, params:Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || '')), stores, defaultStore:me.stores?.[0] || '', azure:() => authMode === 'azure', client:() => client, backend});
   } catch (e) { if (turn === cateringTurn) section.innerHTML = `<p class="card blank" role="alert">外賣紀錄讀取失敗：${escapeText(e.message)}</p>`; }
 }
-$('cateringShow').addEventListener('change', event => {
-  if (event.target.checked) localStorage.setItem(CATERING_KEY, '1'); else localStorage.removeItem(CATERING_KEY);
-  applyPageAccess();
-});
 
 /* ---------- 主畫面：營運總覽 ---------- */
 function homeGreeting() {

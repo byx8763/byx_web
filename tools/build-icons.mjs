@@ -14,7 +14,7 @@ const ADMIN = {
   revenue: 'trending-up', sales: 'chart-bar', product: 'package', menu: 'menu', plus: 'plus', logout: 'log-out', eye: 'eye',
   'eye-off': 'eye-off', close: 'x', filter: 'filter', refresh: 'refresh', store: 'store', pin: 'map-pin', clock: 'clock',
   map: 'map', list: 'list', phone: 'phone', star: 'star', shield: 'shield', download: 'download', db: 'database',
-  sun: 'sun', moon: 'moon', monitor: 'monitor',
+  sun: 'sun', moon: 'moon', monitor: 'monitor', upload: 'upload', meal: 'utensils',
 };
 const TARGETS = [['../store-data/index.html', DATA_CENTER, '../vendor/master-icons/LICENSE'], ['../index.html', ADMIN, 'vendor/master-icons/LICENSE']];
 const KEEP = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit'];

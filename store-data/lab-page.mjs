@@ -3,7 +3,7 @@
    點進去才會載入那個檔案，出錯也只影響它自己的畫面。功能正式上線後，把那一筆移除、改成一般頁面。
    例：{ id: 'demo', name: '功能名稱', desc: '一句話說明', updated: '2026-12-30', load: () => import('./lab/demo.mjs?v=20261230a') } */
 export const LABS = [
-  { id: 'catering', name: '外賣紀錄', desc: '廠商訂餐單、當天補登、POS 核對、期間查詢與月結', updated: '2026-12-30', load: () => import('./lab/catering.mjs?v=20261230a') },
+  { id: 'catering', name: '外賣紀錄', desc: '廠商訂餐單、當天補登、POS 核對、期間查詢與月結', updated: '2026-12-30', load: () => import('./lab/catering.mjs?v=20270102a') },
   { id: 'promos', name: '新品與促銷檔期', desc: '設定新品和促銷的日期期間與商品，並在管理平台主畫面提醒', updated: '2026-12-30', load: () => import('./lab/promos.mjs?v=20270102b') },
 ];
 

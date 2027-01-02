@@ -1,6 +1,6 @@
-/* 外賣紀錄（測試專區）：廠商訂餐單、當天補登、POS 核對、期間查詢與月結。
+/* 外賣紀錄（資料中心「測試專區」和管理平台「營運」共用）：廠商訂餐單、當天補登、POS 核對、期間查詢與月結。
    資料存在 ct_stores／ct_vendors／ct_meals／ct_orders，計算和匯出內容在 catering-model.mjs。
-   分頁和篩選條件保留在網址：#lab?t=catering&tab=… */
+   分頁和篩選條件保留在網址：資料中心是 #lab?t=catering&tab=…，管理平台是 #catering?tab=…（由 base 決定） */
 import { amounts, totals, stateOf, STATE_NAME, mismatches, itemsText, invoiceNo, monthEnd, presets, settle, orderSheets, settleSheet } from './catering-model.mjs?v=20261230a';
 import { planMeals, planOrders, MEAL_COLUMNS, ORDER_COLUMNS } from './catering-import.mjs?v=20261230a';
 import { readSheet } from '../sheets.mjs?v=20261218d';
@@ -15,7 +15,6 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }
 const day = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}（${'日一二三四五六'[new Date(d + 'T00:00:00Z').getUTCDay()]}）`;
 const when = o => day(o.meal_date) + (o.meal_time ? ' ' + o.meal_time.slice(0, 5) : '');
 const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !Number.isNaN(Date.parse(d));
-const link = o => '#lab?' + new URLSearchParams({ t: 'catering', ...o });
 const BADGE = { done: 'badge-success', pos: 'badge-warning', booked: 'badge-info' };
 const badge = s => `<span class="badge ${BADGE[s]}">${STATE_NAME[s]}</span>`;
 const stat = (label, value, desc = '') => `<div class="card stat-card"><div class="stat"><p class="stat-label">${label}</p><div class="stat-row"><p class="stat-value">${value}</p></div><p class="stat-description">${desc}</p></div></div>`;
@@ -29,7 +28,9 @@ const clampQty = v => Math.max(0, Math.min(9999, Math.trunc(Number(v)) || 0));
 const TABS = [['orders', '訂單'], ['vendor', '廠商查詢'], ['month', '月結'], ['meals', '餐點設定'], ['setup', '設定']];
 const MODES = [['advance', '預先訂餐'], ['sameday', '當天補登']];
 
-export async function show({ view, params, isAlive, catering: api, store, nameOf, storeNames }) {
+export async function show(ctx) {
+  const { view, params, isAlive, catering: api, store, nameOf, storeNames, base = '#lab?t=catering&' } = ctx;
+  const link = o => base + new URLSearchParams(o);
   const tab = params.tab || 'orders';
   const KEY = 'ct_store';
   let codes = await api.stores();
@@ -60,7 +61,7 @@ export async function show({ view, params, isAlive, catering: api, store, nameOf
   /* ---------- 設定：門店與廠商 ---------- */
   function setupPage() {
     const list = Object.keys(storeNames).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-Hant'));
-    let current = code || store();
+    let current = code || store() || list[0];
     let draft = vendors.length ? vendors.map(v => ({ ...v })) : [{ name: '', fee_pct: '', mode: 'advance', active: true }];
     const draw = () => {
       body.innerHTML = `<div class="card"><h2>${ready ? '門店' : '第一次使用，先完成設定'}</h2><p class="muted">${ready ? '每間店的廠商、餐點和訂單各自分開。選還沒設定過的店，就會替那間店建立新的設定。' : '選門店、填合作廠商和服務費。之後可以在「設定」修改。'}</p>
@@ -80,7 +81,7 @@ export async function show({ view, params, isAlive, catering: api, store, nameOf
       q('#vExport')?.addEventListener('click', () => downloadXlsx(fileName('廠商'), [{ name: '廠商', widths: [24, 12, 14, 10], rows: [['廠商名稱', '服務費 %', '訂餐方式', '狀態'], ...vendors.map(v => [v.name, Number(v.fee_pct), Object.fromEntries(MODES)[v.mode], v.active ? '使用中' : '已停用'])] }]));
       q('#ctStore').addEventListener('change', async e => {
         const next = e.target.value;
-        if (codes.includes(next)) { localStorage.setItem(KEY, next); return show({ view, params, isAlive, catering: api, store, nameOf, storeNames }); }
+        if (codes.includes(next)) { localStorage.setItem(KEY, next); return show(ctx); }
         current = next;
         draft = draft.filter(v => !v.id); if (!draft.length) draft.push({ name: '', fee_pct: '', mode: 'advance', active: true });
         vendors = []; draw(); status(`${nameOf(next)} 還沒設定過，填好廠商後儲存。`);
@@ -96,7 +97,7 @@ export async function show({ view, params, isAlive, catering: api, store, nameOf
           await api.save('vendors', rows.map(v => ({ id: v.id || crypto.randomUUID(), store_code: current, name: v.name, fee_pct: Number(v.fee_pct), mode: v.mode, active: v.active })));
           localStorage.setItem(KEY, current);
           const target = link({ tab: meals.length && current === code ? 'setup' : 'meals' });
-          if (location.hash === target) { await show({ view, params, isAlive, catering: api, store, nameOf, storeNames }); view.querySelector('#ctStatus').textContent = '✓ 已儲存'; } else location.hash = target;
+          if (location.hash === target) { await show(ctx); view.querySelector('#ctStatus').textContent = '✓ 已儲存'; } else location.hash = target;
         });
       });
     };

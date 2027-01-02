@@ -26,7 +26,7 @@ svg.icon{display:inline-block;flex:none}
 .field>.input,.field>.select{width:100%}
 .sub-label{font-size:.88rem;font-weight:500;color:var(--color-text-strong);margin-top:14px}
 .sub-label small{font-weight:400}
-input[type=checkbox]:not(.tick){accent-color:var(--color-text-strong);width:16px;height:16px;margin:0;flex:none}
+input[type=checkbox]:not(.tick,.switch){accent-color:var(--color-text-strong);width:16px;height:16px;margin:0;flex:none}
 /* 文字樣式的按鈕（表格裡的編輯、刪除等） */
 button.link{font:inherit;font-size:.88rem;border:0;background:none;color:var(--color-text-strong);padding:4px 6px;border-radius:6px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--color-line-strong)}
 button.link:hover{background:var(--color-surface-chip)}

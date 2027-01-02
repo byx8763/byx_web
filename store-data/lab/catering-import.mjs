@@ -57,7 +57,7 @@ export function planOrders(rows, vendors, meals, existing = []) {
     if (!vendor) errors.push(at(vendorText ? `沒有廠商「${vendorText}」` : '沒有填廠商'));
     if (!date) errors.push(at('用餐日期不正確'));
     if (time === null) errors.push(at('時間不正確'));
-    if (!meal) errors.push(at(mealText ? `餐點設定裡沒有「${mealText}」` : '沒有填餐點'));
+    if (!meal) errors.push(at(mealText ? `菜單設置裡沒有「${mealText}」` : '沒有填餐點'));
     if (!qty || qty > 9999) errors.push(at('份數要填 1 到 9999'));
     const key = [vendorText, date || text(r.用餐日期), time ?? text(r.時間)].join('|');
     const g = groups.get(key) || { vendorText, vendor, date, dateText: text(r.用餐日期), time, items: [], notes: [], errors: [], lines: [] };

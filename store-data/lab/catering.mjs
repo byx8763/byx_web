@@ -2,7 +2,7 @@
    資料存在 ct_stores／ct_vendors／ct_meals／ct_orders，計算和匯出內容在 catering-model.mjs。
    分頁和篩選條件保留在網址：資料中心是 #lab?t=catering&tab=…，管理平台是 #catering?tab=…（由 base 決定） */
 import { amounts, totals, stateOf, STATE_NAME, mismatches, itemsText, invoiceNo, monthEnd, presets, settle, orderSheets, settleSheet } from './catering-model.mjs?v=20261230a';
-import { planMeals, planOrders, MEAL_COLUMNS, ORDER_COLUMNS } from './catering-import.mjs?v=20261230a';
+import { planMeals, planOrders, MEAL_COLUMNS, ORDER_COLUMNS } from './catering-import.mjs?v=20270102d';
 import { readSheet } from '../sheets.mjs?v=20261218d';
 import { downloadXlsx } from '../xlsx-write.mjs?v=20261230a';
 
@@ -25,7 +25,7 @@ const segmented = (name, options, value) => `<span class="segmented" role="group
 const exportBtn = (id, text = '匯出 Excel') => `<button type="button" class="btn" id="${id}">${ic('download')}${text}</button>`;
 const sumBox = (a, pct, label) => `<div><span>餐點金額</span><b>${money(a.food)}</b></div><div><span>服務費 ${Number(pct)}%</span><b>${minus(a.fee)}</b></div><div><span>扣服務費後</span><b>${money(a.afterFee)}</b></div>${a.adj ? `<div><span>手動加扣</span><b>${signed(a.adj)}</b></div>` : ''}<div class="big"><span>${label}</span><b>${money(a.net)}</b></div>`;
 const clampQty = v => Math.max(0, Math.min(9999, Math.trunc(Number(v)) || 0));
-const TABS = [['orders', '訂單'], ['vendor', '廠商查詢'], ['month', '月結'], ['meals', '餐點設定'], ['setup', '設定']];
+const TABS = [['orders', '訂單'], ['meals', '菜單設置'], ['vendor', '廠商查詢'], ['month', '月結'], ['setup', '設定']];
 const MODES = [['advance', '預先訂餐'], ['sameday', '當天補登']];
 
 export async function show(ctx) {
@@ -36,9 +36,12 @@ export async function show(ctx) {
   let codes = await api.stores();
   if (!isAlive()) return;
   const saved = localStorage.getItem(KEY);
-  const code = codes.includes(saved) ? saved : codes.includes(store()) ? store() : codes[0];
+  // 還沒設定過的店也能先建菜單：第一次儲存時才建立這間店（fresh）。
+  const storeList = Object.keys(storeNames).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-Hant'));
+  const code = codes.includes(saved) || storeList.includes(saved) ? saved : codes.includes(store()) ? store() : codes[0] || store() || storeList[0];
+  let fresh = !codes.includes(code);
   let vendors = [], meals = [];
-  if (code) { ({ vendors, meals } = await api.settings(code)); if (!isAlive()) return; }
+  if (!fresh) { ({ vendors, meals } = await api.settings(code)); if (!isAlive()) return; }
   const byId = id => vendors.find(v => v.id === id);
   const vendorName = id => byId(id)?.name || '（未知廠商）';
   const storeText = code ? `${nameOf(code)}（${code}）` : '';
@@ -46,8 +49,10 @@ export async function show(ctx) {
   const go = o => { location.hash = link(o); };
 
   view.className = 'ct';
-  const ready = code && vendors.length;
-  view.innerHTML = `${code ? `<p class="muted ct-store">${ic('store')}${esc(storeText)}</p>` : ''}${ready ? `<nav class="ct-tabs" aria-label="外賣紀錄">${TABS.map(([k, n]) => `<a href="${link({ tab: k })}" ${k === tab || (k === 'meals' && tab === 'mealimport') || (k === 'orders' && ['new', 'pos', 'import'].includes(tab)) ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav>` : ''}<div class="ct-body" id="ctBody"></div>`;
+  const ready = !fresh && vendors.length > 0;
+  const tabs = ready ? TABS : TABS.filter(([k]) => ['meals', 'setup'].includes(k)), here = { mealimport: 'meals', new: 'orders', pos: 'orders', import: 'orders' }[tab] || tab;
+  const shown = ready || here === 'meals' ? here : 'setup';
+  view.innerHTML = `${ready ? `<p class="muted ct-store">${ic('store')}${esc(storeText)}</p>` : ''}<nav class="ct-tabs" aria-label="外賣紀錄">${tabs.map(([k, n]) => `<a href="${link({ tab: k })}" ${k === shown ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav><div class="ct-body" id="ctBody"></div>`;
   const body = view.querySelector('#ctBody'), q = s => body.querySelector(s), qa = s => [...body.querySelectorAll(s)];
   const status = (text, error = false) => { const el = q('#ctStatus'); if (el) { el.textContent = text; el.className = 'status' + (error ? ' error' : ''); } };
   const statusLine = '<p id="ctStatus" class="status" role="status"></p>';
@@ -58,14 +63,16 @@ export async function show(ctx) {
   }
   const vendorOptions = (value, all = false) => (all ? '<option value="">所有廠商</option>' : '') + vendors.filter(v => all || v.active || v.id === value).map(v => `<option value="${v.id}" ${v.id === value ? 'selected' : ''}>${esc(v.name)}${v.active ? '' : '（已停用）'}</option>`).join('');
 
+  const storeOptions = current => storeList.map(c => `<option value="${c}" ${c === current ? 'selected' : ''}>${esc(nameOf(c))}（${c}）${codes.includes(c) ? '・已設定' : ''}</option>`).join('');
+  const saveMeals = async rows => { if (fresh) { await api.save('stores', [{ store_code: code }]); codes.push(code); fresh = false; localStorage.setItem(KEY, code); } await api.save('meals', rows); };
+
   /* ---------- 設定：門店與廠商 ---------- */
   function setupPage() {
-    const list = Object.keys(storeNames).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-Hant'));
-    let current = code || store() || list[0];
+    let current = code;
     let draft = vendors.length ? vendors.map(v => ({ ...v })) : [{ name: '', fee_pct: '', mode: 'advance', active: true }];
     const draw = () => {
       body.innerHTML = `<div class="card"><h2>${ready ? '門店' : '第一次使用，先完成設定'}</h2><p class="muted">${ready ? '每間店的廠商、餐點和訂單各自分開。選還沒設定過的店，就會替那間店建立新的設定。' : '選門店、填合作廠商和服務費。之後可以在「設定」修改。'}</p>
-        <label class="field ct-half">這是哪一間店<select class="select" id="ctStore">${list.map(c => `<option value="${c}" ${c === current ? 'selected' : ''}>${esc(nameOf(c))}（${c}）${codes.includes(c) ? '・已設定' : ''}</option>`).join('')}</select></label></div>
+        <label class="field ct-half">這是哪一間店<select class="select" id="ctStore">${storeOptions(current)}</select></label></div>
       <div class="card"><div class="sec-head"><h2>合作廠商</h2><span class="row-buttons ct-flat">${vendors.length ? exportBtn('vExport') : ''}<button type="button" class="btn" id="vAdd">＋ 新增廠商</button></span></div>
         ${table(['廠商名稱', '服務費 %', '訂餐方式', '狀態'], draft.map((v, i) => [
           `<input class="input ct-wide" data-i="${i}" data-k="name" value="${esc(v.name)}" maxlength="60" aria-label="廠商名稱" placeholder="廠商名稱">`,
@@ -73,7 +80,7 @@ export async function show(ctx) {
           `<select class="select" data-i="${i}" data-k="mode" aria-label="訂餐方式">${MODES.map(([m, n]) => `<option value="${m}" ${m === v.mode ? 'selected' : ''}>${n}</option>`).join('')}</select>`,
           v.id ? `<label class="check"><input type="checkbox" class="switch" role="switch" data-i="${i}" data-k="active" ${v.active ? 'checked' : ''}> 使用中</label>` : `<button type="button" class="btn btn-sm btn-quiet" data-drop="${i}">移除</button>`]))}
         <p class="muted">預先訂餐：廠商提前給訂單。當天補登：當天才知道份數，事後再記錄。改服務費只影響之後建立的訂單。</p></div>
-      <div class="row-buttons"><button type="button" class="btn btn-primary" id="vSave">${ready ? '儲存設定' : '儲存，下一步設定餐點'}</button>${statusLine}</div>`;
+      <div class="row-buttons"><button type="button" class="btn btn-primary" id="vSave">${ready ? '儲存設定' : '儲存，下一步設定菜單'}</button>${statusLine}</div>`;
       const read = e => { const { i, k } = e.target.dataset; if (k) draft[i][k] = k === 'active' ? e.target.checked : e.target.value; };
       qa('[data-k]').forEach(el => el.addEventListener('change', read));
       qa('[data-drop]').forEach(b => b.addEventListener('click', () => { draft.splice(+b.dataset.drop, 1); draw(); }));
@@ -96,7 +103,7 @@ export async function show(ctx) {
           if (!codes.includes(current)) await api.save('stores', [{ store_code: current }]);
           await api.save('vendors', rows.map(v => ({ id: v.id || crypto.randomUUID(), store_code: current, name: v.name, fee_pct: Number(v.fee_pct), mode: v.mode, active: v.active })));
           localStorage.setItem(KEY, current);
-          const target = link({ tab: meals.length && current === code ? 'setup' : 'meals' });
+          const target = link({ tab: meals.length && current === code ? (ready ? 'setup' : 'orders') : 'meals' });
           if (location.hash === target) { await show(ctx); view.querySelector('#ctStatus').textContent = '✓ 已儲存'; } else location.hash = target;
         });
       });
@@ -104,12 +111,12 @@ export async function show(ctx) {
     draw();
   }
 
-  /* ---------- 餐點設定 ---------- */
+  /* ---------- 菜單設置 ---------- */
   function mealsPage(message = '') {
     let edit = null;
     const draw = () => {
       const m = edit || { name: '', contents: '', price: '' };
-      body.innerHTML = `<form class="card" id="mForm"><h2>${edit ? '修改餐點' : '新增餐點'}</h2><div class="ct-meal">
+      body.innerHTML = `${ready ? '' : `<div class="card"><label class="field ct-half">這是哪一間店的菜單<select class="select" id="mStore">${storeOptions(code)}</select></label><p class="muted">可以先建好菜單，再到「設定」填合作廠商和服務費，完成後就能建立訂單。</p></div>`}<form class="card" id="mForm"><h2>${edit ? '修改餐點' : '新增餐點'}</h2><div class="ct-meal">
           <label class="field">餐點名稱<input class="input" name="name" required maxlength="60" value="${esc(m.name)}" placeholder="例如：炸雞餐盒"></label>
           <label class="field">內容<input class="input" name="contents" maxlength="300" value="${esc(m.contents)}" placeholder="例如：炸雞 2 塊、薯條(小)、紅茶(小)"></label>
           <label class="field">價格<input class="input" name="price" required type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${m.price}"></label>
@@ -118,12 +125,13 @@ export async function show(ctx) {
           ${meals.length ? table(['餐點名稱', '內容', '#價格', '狀態', ''], meals.map(x => [`<b>${esc(x.name)}</b>`, `<span class="ct-text">${esc(x.contents) || '—'}</span>`, money(x.price), `<span class="badge ${x.active ? 'badge-success' : ''}">${x.active ? '使用中' : '已停用'}</span>`, `<button type="button" class="btn btn-sm" data-edit="${x.id}">修改</button> <button type="button" class="btn btn-sm btn-quiet" data-toggle="${x.id}">${x.active ? '停用' : '啟用'}</button>`])) : '<p class="blank">還沒有餐點，先新增一個。</p>'}
           <p class="muted">所有廠商共用同一份價格。改價格只影響之後加入的餐點，舊訂單保留當時的價格。</p></div>`;
       if (message) { status(message); message = ''; }
+      q('#mStore')?.addEventListener('change', e => { localStorage.setItem(KEY, e.target.value); show(ctx); });
       const reload = async text => { ({ vendors, meals } = await api.settings(code)); if (isAlive()) mealsPage(text); };
       q('#mForm').addEventListener('submit', e => {
         e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), name = f.name.trim();
         if (!name) return status('餐點名稱不能空白', true);
         if (meals.some(x => x.name === name && x.id !== edit?.id)) return status('已經有同名的餐點', true);
-        saving(q('#mSave'), async () => { await api.save('meals', [{ id: edit?.id || crypto.randomUUID(), store_code: code, name, contents: f.contents.trim(), price: Number(f.price), active: edit ? edit.active : true }]); await reload('✓ 已儲存 ' + name); });
+        saving(q('#mSave'), async () => { await saveMeals([{ id: edit?.id || crypto.randomUUID(), store_code: code, name, contents: f.contents.trim(), price: Number(f.price), active: edit ? edit.active : true }]); await reload('✓ 已儲存 ' + name); });
       });
       q('#mCancel')?.addEventListener('click', () => { edit = null; draw(); });
       qa('[data-edit]').forEach(b => b.addEventListener('click', () => { edit = meals.find(x => x.id === b.dataset.edit); draw(); q('[name=name]').focus(); }));
@@ -168,7 +176,7 @@ export async function show(ctx) {
       <div class="card"><div class="ct-3"><label class="field">廠商<select class="select" id="oVendor">${vendorOptions(o.vendor_id)}</select></label>
         <label class="field">${late ? '出餐' : '用餐'}日期<input class="input" type="date" id="oDate" value="${o.meal_date}"></label>
         <label class="field">${late ? '出餐' : '取餐'}時間<input class="input" type="time" id="oTime" value="${(o.meal_time || '').slice(0, 5)}"></label></div></div>
-      <div class="card"><h2>餐點與份數</h2>${active.length ? `<form class="ct-add" id="oAdd"><label class="field ct-grow">餐點<select class="select" id="aMeal"><option value="">請選擇餐點</option>${active.map(m => `<option value="${m.id}">${esc(m.name)}（${money(m.price)}）${m.contents ? '・' + esc(m.contents) : ''}</option>`).join('')}</select></label><label class="field">份數<input class="input" id="aQty" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric"></label><button class="btn btn-primary">加入</button></form>` : `<p class="note">還沒有餐點，先到 <a href="${link({ tab: 'meals' })}">餐點設定</a> 新增。</p>`}<div id="ctItems"></div></div>
+      <div class="card"><h2>餐點與份數</h2>${active.length ? `<form class="ct-add" id="oAdd"><label class="field ct-grow">餐點<select class="select" id="aMeal"><option value="">請選擇餐點</option>${active.map(m => `<option value="${m.id}">${esc(m.name)}（${money(m.price)}）${m.contents ? '・' + esc(m.contents) : ''}</option>`).join('')}</select></label><label class="field">份數<input class="input" id="aQty" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric"></label><button class="btn btn-primary">加入</button></form>` : `<p class="note">還沒有餐點，先到 <a href="${link({ tab: 'meals' })}">菜單設置</a> 新增。</p>`}<div id="ctItems"></div></div>
       <div class="card ct-2"><label class="field">備註<textarea class="input" id="oNote" rows="3" maxlength="500" placeholder="例如：分裝方式、送達地點">${esc(o.note)}</textarea></label><div class="ct-sum" id="ctSum"></div></div>
       <div class="row-buttons"><button type="button" class="btn btn-primary" id="oSave">${old ? '儲存修改' : late ? '儲存，接著輸入 POS' : '建立訂餐單'}</button><a class="btn" href="${link({ tab: 'orders' })}">取消</a>${old ? '<button type="button" class="btn btn-quiet danger-text" id="oDelete">刪除訂單</button>' : ''}${statusLine}</div>`;
     drawItems();
@@ -296,10 +304,10 @@ export async function show(ctx) {
     plan: rows => planMeals(rows, meals),
     preview: ({ rows }) => `<h2>預覽</h2><p class="muted">${tally([['新增', byState(rows, 'new').length], ['更新', byState(rows, 'update').length], ['沒有變更', byState(rows, 'same').length], ['有問題', byState(rows, 'error').length]])}${byState(rows, 'error').length ? '，有問題的不會匯入' : ''}</p>${table(['餐點名稱', '內容', '#價格', '結果'], rows.map(r => [`<b>${esc(r.name) || '—'}</b>`, `<span class="ct-text">${esc(r.contents) || '—'}</span>`, r.price === null ? '—' : r.state === 'update' && r.old.price !== r.price ? `<span class="dim">${money(r.old.price)} → </span>${money(r.price)}` : money(r.price), r.state === 'error' ? `<span class="ct-text">第 ${r.line} 列 ${errorsHtml(r)}</span>` : { new: tag('badge-success', '新增'), update: tag('badge-info', '更新'), same: '沒有變更' }[r.state]]))}`,
     count: ({ rows }) => byState(rows, 'new').length + byState(rows, 'update').length,
-    commit: ({ rows }) => api.save('meals', rows.filter(r => ['new', 'update'].includes(r.state)).map(r => ({ id: r.old?.id || crypto.randomUUID(), store_code: code, name: r.name, contents: r.contents, price: r.price, active: r.old ? r.old.active : true }))),
+    commit: ({ rows }) => saveMeals(rows.filter(r => ['new', 'update'].includes(r.state)).map(r => ({ id: r.old?.id || crypto.randomUUID(), store_code: code, name: r.name, contents: r.contents, price: r.price, active: r.old ? r.old.active : true }))),
   });
   const orderImport = () => importPage({
-    title: '批次匯入訂單', back: { tab: 'orders' }, help: '一列一個餐點，廠商、日期、時間都相同的列會合成一張訂單。廠商和餐點名稱要和設定裡的一樣，價格由「餐點設定」帶入。',
+    title: '批次匯入訂單', back: { tab: 'orders' }, help: '一列一個餐點，廠商、日期、時間都相同的列會合成一張訂單。廠商和餐點名稱要和設定裡的一樣，價格由「菜單設置」帶入。',
     sample: () => { const v = vendors.filter(x => x.active), m = meals.filter(x => x.active); downloadXlsx('訂單匯入範例.xlsx', [
       { name: '訂單', widths: [22, 14, 10, 24, 8, 40], rows: [ORDER_COLUMNS, ['範例廠商', today(), '11:30', '炸雞餐盒', 30, '範例開頭的列不會匯入，可以刪除'], ['範例廠商', today(), '11:30', '紅茶(中)', 30, '']] },
       { name: '可用的廠商和餐點', widths: [24, 24, 10], rows: [['廠商', '餐點', '價格'], ...Array.from({ length: Math.max(v.length, m.length) }, (_, i) => [v[i]?.name ?? '', m[i]?.name ?? '', m[i]?.price ?? ''])] }]); },
@@ -374,6 +382,6 @@ export async function show(ctx) {
     q('#mAll')?.addEventListener('click', () => downloadXlsx(fileName('訂單明細', ym), orderSheets(list, vendorName, t)));
   }
 
-  if (!ready) return setupPage();
+  if (!ready && here !== 'meals') return setupPage();
   await ({ orders: ordersPage, new: formPage, pos: posPage, vendor: vendorPage, month: monthPage, meals: () => mealsPage(), setup: setupPage, import: orderImport, mealimport: mealImport }[tab] || ordersPage)();
 }

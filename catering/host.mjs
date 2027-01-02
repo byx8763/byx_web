@@ -1,6 +1,6 @@
 /* 管理平台「營運 › 外賣紀錄」：和資料中心「測試專區」用同一個頁面模組、同一份資料。
    畫面放在 shadow DOM，樣式直接用資料中心的 style.css，兩邊外觀一致，也不會影響管理平台其他頁面。 */
-import { show } from '../store-data/lab/catering.mjs?v=20270102a';
+import { show } from '../store-data/lab/catering.mjs?v=20270102d';
 import { createCateringData } from '../store-data/lab/catering-data.mjs?v=20270102a';
 
 const STYLES = ['../vendor/master-ui/base.css?v=2.4.0', '../vendor/master-ui/master-ui.css?v=2.4.0', '../store-data/style.css?v=20270102c'];

@@ -88,7 +88,7 @@ async function showCatering() {
   // 剛登入或重新整理時還不知道是哪個帳號（me 暫時是管理員），等權限讀完由 applyPageAccess 再叫一次，否則會列出全部門店。
   if (!document.body.classList.contains('access-ready')) { section.innerHTML = '<p class="blank">讀取中…</p>'; return; }
   try {
-    const [host] = await Promise.all([import('./catering/host.mjs?v=20270102c'), window.StoreDirectory.ready]);
+    const [host] = await Promise.all([import('./catering/host.mjs?v=20270102d'), window.StoreDirectory.ready]);
     if (turn !== cateringTurn) return;
     cateringHost = host;
     const stores = Object.fromEntries((me.is_admin ? window.StoreDirectory.codes() : me.stores || []).map(code => [code, window.StoreDirectory.shortName(code)]));

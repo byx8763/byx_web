@@ -23,7 +23,7 @@ export function clear() { token++; root?.lastElementChild.replaceChildren(); }
 export async function open({ section, params, stores, defaultStore, azure, client, backend }) {
   const current = ++token, isAlive = () => current === token;
   try {
-    if (!root) { section.innerHTML = '<p class="blank">讀取中…</p>'; await prepare(section); }
+    if (!root?.host.isConnected) { section.innerHTML = '<p class="blank">讀取中…</p>'; await prepare(section); }
     if (!isAlive()) return;
     const old = root.lastElementChild, view = document.createElement('div');
     view.innerHTML = '<p class="blank">讀取中…</p>';

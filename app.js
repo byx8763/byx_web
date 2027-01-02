@@ -162,6 +162,7 @@ function applyPageAccess() {
   $('cateringNav').hidden = !canView('catering');
   document.body.classList.add('access-ready');
   if (typeof currentPage !== 'undefined' && !canView(currentPage)) showPage('home');
+  else if (typeof currentPage !== 'undefined' && currentPage === 'catering') showCatering();
 }
 
 async function loadMe() {

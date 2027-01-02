@@ -140,10 +140,9 @@ const RANKING_ON = Date.now() < Date.parse('2027-01-02T00:00:00+08:00');
 const GATED_PAGES = ['staff','coupons','restaurants','delivery','sales','product','revenue','ranking'];
 const PAGE_GROUPS = {hr:['staff'], pms:['delivery','sales','product','revenue']};
 const hasPermission = key => !!me.is_admin || !Array.isArray(me.pages) || me.pages.includes(key);
-// 外賣紀錄預設不出現在選單，管理員在「帳號管理 › 選單顯示」打開後才看得到。
-const CATERING_KEY = 'menu_catering';
-const cateringOn = () => localStorage.getItem(CATERING_KEY) === '1';
-function canView(page) { if (page === 'catering') return !!me.is_admin && cateringOn(); if (page === 'ranking') return RANKING_ON && hasPermission('revenue'); return !GATED_PAGES.includes(page) || hasPermission(page) || (page === 'staff' && hasPermission('health')); }
+// 預設不開通的頁面：管理員以外，要在帳號管理明確勾選才看得到（pages 為 null 的舊帳號不會自動取得）。
+const optedIn = key => !!me.is_admin || (Array.isArray(me.pages) && me.pages.includes(key));
+function canView(page) { if (page === 'catering') return optedIn(page); if (page === 'ranking') return RANKING_ON && hasPermission('revenue'); return !GATED_PAGES.includes(page) || hasPermission(page) || (page === 'staff' && hasPermission('health')); }
 function applyPageAccess() {
   // 用樣式隱藏沒有權限的選單、捷徑與主畫面卡片（含之後才產生的 PMS 選單）。
   let style = document.getElementById('pageAccessStyle');
@@ -158,10 +157,9 @@ function applyPageAccess() {
     const first = (PAGE_GROUPS[button.dataset.tabGroup] || []).find(canView);
     button.hidden = !first; if (first) button.dataset.page = first;
   });
-  // 資料中心要另外開通（pages 為 null 的舊帳號不會自動取得）。
   const storeData = document.getElementById('storeDataLink');
-  if (storeData) storeData.hidden = !(me.is_admin || (Array.isArray(me.pages) && me.pages.includes('storedata')));
-  $('cateringNav').hidden = !canView('catering'); $('cateringShow').checked = cateringOn();
+  if (storeData) storeData.hidden = !optedIn('storedata');
+  $('cateringNav').hidden = !canView('catering');
   document.body.classList.add('access-ready');
   if (typeof currentPage !== 'undefined' && !canView(currentPage)) showPage('home');
 }

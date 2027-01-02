@@ -1,5 +1,5 @@
 /* 外賣紀錄的資料存取，資料中心「測試專區」和管理平台「營運」共用同一份。
-   Supabase 登入直接讀寫 ct_ 資料表（RLS 只放行管理員），Azure 登入經由後端 catering API。
+   Supabase 登入直接讀寫 ct_ 資料表（RLS：管理員全部，有開通的帳號只限所屬店），Azure 登入經由後端 catering API。
    azure、client 都傳函式：登入方式和連線在登入後才確定。 */
 const qs = o => new URLSearchParams(o).toString();
 const must = ({ data, error }) => {

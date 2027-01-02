@@ -1,5 +1,5 @@
 const PAGE_INFO = {
-  home:['主畫面','主畫面'], staff:['員工資料管理','人事'], coupons:['優惠券查詢','營運'], restaurants:['餐廳資料','營運'], accounts:['帳號管理','系統'], logins:['登入紀錄','系統'],
+  home:['主畫面','主畫面'], staff:['員工資料管理','人事'], coupons:['優惠券查詢','營運'], restaurants:['餐廳資料','營運'], catering:['外賣紀錄','營運'], accounts:['帳號管理','系統'], logins:['登入紀錄','系統'],
   delivery:['外送訂單','PMS 營運'], sales:['銷售報表','PMS 營運'], product:['產品管理','PMS 營運'], revenue:['營業額分析','PMS 營運'], ranking:['今日營業額排行','PMS 營運'],
 };
 const PMS_PAGES = ['delivery','sales','product','revenue','ranking'];
@@ -7,7 +7,7 @@ const PMS_PAGES = ['delivery','sales','product','revenue','ranking'];
 const PAGE_ALIAS = {health:'staff'};
 let currentPage = 'home';
 // 目前頁面記在網址的 # 後面（例如 #sales），重新整理或分享連結時會回到同一頁。
-function pageFromHash() { const hash = decodeURIComponent(location.hash.slice(1)), page = Object.hasOwn(PAGE_ALIAS, hash) ? PAGE_ALIAS[hash] : hash; return Object.hasOwn(PAGE_INFO, page) ? page : 'home'; }
+function pageFromHash() { const hash = decodeURIComponent(location.hash.slice(1).split('?')[0]), page = Object.hasOwn(PAGE_ALIAS, hash) ? PAGE_ALIAS[hash] : hash; return Object.hasOwn(PAGE_INFO, page) ? page : 'home'; }
 function syncHash() {
   if (pageFromHash() === currentPage && !Object.hasOwn(PAGE_ALIAS, location.hash.slice(1)) && (currentPage !== 'home' || !location.hash)) return;
   history.replaceState(history.state, '', currentPage === 'home' ? location.pathname + location.search : '#' + currentPage);
@@ -63,6 +63,7 @@ function showPage(page) {
   });
   if (page === 'staff') renderStaff();
   if (page === 'home') { renderHome(); if (!couponLoaded && !coupons.length) { couponLoaded = true; refreshCoupons(); } }
+  if (page === 'catering') showCatering(); else hideCatering();
   if (page === 'restaurants') window.Restaurants?.show();
   if (page === 'accounts') window.Accounts?.show();
   if (page === 'logins') window.LoginRecords?.show();
@@ -74,7 +75,28 @@ document.addEventListener('click', event => {
   // PMS 頁面的 section 也帶 data-page（記錄目前頁面），頁面內的點擊不能當成換頁，否則會捲回頂端。
   if (!target || target.id === 'pmsPage') return;
   if (target.dataset.filter) showStaffByDue(target.dataset.filter);
+  // 已經在外賣紀錄裡，再點選單就回到訂單清單。
+  if (target.dataset.page === 'catering' && currentPage === 'catering') history.replaceState(history.state, '', '#catering');
   showPage(target.dataset.page || target.dataset.go);
+});
+
+/* ---------- 外賣紀錄：頁面和資料與資料中心「測試專區」共用，第一次打開才載入 ---------- */
+let cateringHost = null, cateringTurn = 0;
+function hideCatering() { cateringTurn++; $('cateringPage').hidden = true; cateringHost?.clear(); }
+async function showCatering() {
+  const turn = ++cateringTurn, section = $('cateringPage'); section.hidden = false;
+  try {
+    const [host] = await Promise.all([import('./catering/host.mjs?v=20270102a'), window.StoreDirectory.ready]);
+    if (turn !== cateringTurn) return;
+    cateringHost = host;
+    const stores = Object.fromEntries(window.StoreDirectory.codes().map(code => [code, window.StoreDirectory.shortName(code)]));
+    if (!Object.keys(stores).length) throw new Error('門店清單載入失敗，請重新整理');
+    await host.open({section, params:Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || '')), stores, defaultStore:me.stores?.[0] || '', azure:() => authMode === 'azure', client:() => client, backend});
+  } catch (e) { if (turn === cateringTurn) section.innerHTML = `<p class="card blank" role="alert">外賣紀錄讀取失敗：${escapeText(e.message)}</p>`; }
+}
+$('cateringShow').addEventListener('change', event => {
+  if (event.target.checked) localStorage.setItem(CATERING_KEY, '1'); else localStorage.removeItem(CATERING_KEY);
+  applyPageAccess();
 });
 
 /* ---------- 主畫面：營運總覽 ---------- */

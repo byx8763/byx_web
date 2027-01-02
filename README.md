@@ -16,6 +16,7 @@
 | `pms/today-ranking/` | 今日營業額排行，只給 2026/12/31 用；選單到 2027/1/2 自動消失（`app.js` 的 `RANKING_ON`），之後可移除 |
 | `accounts/`、`coupons/`、`restaurants/`、`pms/` | 管理平台的帳號與登入紀錄、優惠券、餐廳資料、PMS 看板 |
 | `store-data/` | 資料中心（獨立頁面，共用登入）。「測試專區」的功能清單在 `lab-page.mjs`，各功能在 `lab/`（目前有外賣紀錄、新品與促銷檔期）；檔期提醒顯示在管理平台主畫面 |
+| `catering/` | 管理平台「營運」的外賣紀錄：把 `store-data/lab/catering.mjs` 放進管理平台，資料和測試專區共用。預設不在選單，管理員到「帳號管理 › 選單顯示」打開 |
 | `supabase/` | 資料庫 migration、第一次匯入的資料、登入用的 Edge Function |
 | `vendor/`、`tools/` | 前端套件、圖示產生工具 |
 | `azure-test/` | 舊網址，只負責轉到主網站 |

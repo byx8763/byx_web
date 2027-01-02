@@ -13,7 +13,8 @@ import { createPlacesPage } from './places-page.mjs?v=20261219a';
 import { createSoldoutPage } from './soldout-page.mjs?v=20261220a';
 import { createSoldoutSettings } from './soldout-settings.mjs?v=20261220a';
 import { createCodesPage } from './codes-page.mjs?v=20261219a';
-import { createLabPage } from './lab-page.mjs?v=20270102b';
+import { createLabPage } from './lab-page.mjs?v=20270102c';
+import { createCateringData, fetchAll } from './lab/catering-data.mjs?v=20270102a';
 const ic = n => `<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 import { chartCore, chartForms } from '../vendor/master-ui/behaviors/chart-core.js?v=2.4.0';
 import { chartCartesian } from '../vendor/master-ui/behaviors/chart-cartesian.js?v=2.4.0';
@@ -183,11 +184,6 @@ const READS = {
 const qs = o => new URLSearchParams(o).toString();
 const azure = () => authMode === 'azure';
 const must = ({ data, error }) => { if (error) throw error; return data; };
-const ctMust = r => {
-  if (['42P01', 'PGRST205'].includes(r.error?.code)) throw new Error('外賣紀錄的資料表還沒建立，請先在 Supabase 執行 SQL');
-  if (r.error?.code === '23505') throw new Error('名稱重複');
-  return must(r);
-};
 const promoMust = r => {
   if (['42P01', 'PGRST205'].includes(r.error?.code)) throw new Error('檔期的資料表還沒建立，請先在 Supabase 執行 SQL');
   return must(r);
@@ -213,20 +209,7 @@ const db = {
   // 資料庫一次最多回 1000 筆，Supabase 版分頁抓完整清單。
   catalog: () => azure() ? api('catalog') : fetchAll(() => client.rpc('sd_item_catalog').order('kind').order('sku')),
   setIgnore: async (kind, sku, name, on) => azure() ? api('ignore', 'PUT', { kind, sku, name, on }) : must(await client.rpc('sd_set_ignore', { kind, sku, name, on })),
-  // 外賣紀錄（測試專區，只有管理員）：Supabase 登入直接讀寫，Azure 登入經由後端 catering API。
-  catering: {
-    stores: async () => (azure() ? await backend('/catering/stores') : ctMust(await client.from('ct_stores').select('store_code').order('created_at'))).map(r => r.store_code),
-    settings: async code => {
-      if (azure()) return backend('/catering/settings?' + qs({ store: code }));
-      const [vendors, meals] = await Promise.all(['ct_vendors', 'ct_meals'].map(async t => ctMust(await client.from(t).select('*').eq('store_code', code).order('created_at').order('name'))));
-      return { vendors, meals };
-    },
-    orders: (code, from, to) => azure() ? backend('/catering/orders?' + qs({ store: code, from, to })) : fetchAll(() => client.from('ct_orders').select('*').eq('store_code', code).gte('meal_date', from).lte('meal_date', to).order('meal_date').order('id')),
-    openOrders: code => azure() ? backend('/catering/orders?' + qs({ store: code, open: 1 })) : fetchAll(() => client.from('ct_orders').select('*').eq('store_code', code).eq('status', 'open').order('meal_date').order('id')),
-    order: async id => azure() ? backend('/catering/order?' + qs({ id })) : ctMust(await client.from('ct_orders').select('*').eq('id', id).maybeSingle()),
-    save: async (kind, rows) => { if (azure()) await backend('/catering/' + kind, 'PUT', { rows }); else ctMust(await client.from('ct_' + kind).upsert(rows)); },
-    remove: async id => { if (azure()) await backend('/catering/order?' + qs({ id }), 'DELETE'); else ctMust(await client.from('ct_orders').delete().eq('id', id)); },
-  },
+  catering: createCateringData({ azure, client: () => client, backend: (...args) => backend(...args) }),
   // 新品與促銷檔期（測試專區，只有管理員）：Supabase 登入直接讀寫，Azure 登入經由後端 promos API。
   promos: {
     list: async () => azure() ? backend('/promos') : promoMust(await client.from('promo_periods').select('*').order('start_date').order('id')),
@@ -386,10 +369,6 @@ function rangeTools(from, to, single = false, last = '') {
 }
 function empty(kind) {
   $('view').innerHTML = `<div class="card blank">${esc(storeLabel())} 還沒有${KIND_NAME[kind]}。${me.is_admin ? '<a class="link" href="#import">前往匯入</a>' : '請管理員匯入資料。'}</div>`;
-}
-async function fetchAll(make) {
-  const out = [];
-  for (let i = 0; ; i += 1000) { const { data, error } = await make().range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; }
 }
 function csv(name, header, rows) {
   const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };

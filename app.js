@@ -140,7 +140,10 @@ const RANKING_ON = Date.now() < Date.parse('2027-01-02T00:00:00+08:00');
 const GATED_PAGES = ['staff','coupons','restaurants','delivery','sales','product','revenue','ranking'];
 const PAGE_GROUPS = {hr:['staff'], pms:['delivery','sales','product','revenue']};
 const hasPermission = key => !!me.is_admin || !Array.isArray(me.pages) || me.pages.includes(key);
-function canView(page) { if (page === 'ranking') return RANKING_ON && hasPermission('revenue'); return !GATED_PAGES.includes(page) || hasPermission(page) || (page === 'staff' && hasPermission('health')); }
+// 外賣紀錄預設不出現在選單，管理員在「帳號管理 › 選單顯示」打開後才看得到。
+const CATERING_KEY = 'menu_catering';
+const cateringOn = () => localStorage.getItem(CATERING_KEY) === '1';
+function canView(page) { if (page === 'catering') return !!me.is_admin && cateringOn(); if (page === 'ranking') return RANKING_ON && hasPermission('revenue'); return !GATED_PAGES.includes(page) || hasPermission(page) || (page === 'staff' && hasPermission('health')); }
 function applyPageAccess() {
   // 用樣式隱藏沒有權限的選單、捷徑與主畫面卡片（含之後才產生的 PMS 選單）。
   let style = document.getElementById('pageAccessStyle');
@@ -158,6 +161,7 @@ function applyPageAccess() {
   // 資料中心要另外開通（pages 為 null 的舊帳號不會自動取得）。
   const storeData = document.getElementById('storeDataLink');
   if (storeData) storeData.hidden = !(me.is_admin || (Array.isArray(me.pages) && me.pages.includes('storedata')));
+  $('cateringNav').hidden = !canView('catering'); $('cateringShow').checked = cateringOn();
   document.body.classList.add('access-ready');
   if (typeof currentPage !== 'undefined' && !canView(currentPage)) showPage('home');
 }
@@ -181,7 +185,7 @@ async function loadMe() {
   showAccount();
 }
 async function load() { await loadMe(); const data=canView('staff') ? await employeeStore.list() : []; if (!data) return; employees=data; if (me.missing) notice('這個帳號還沒有設定所屬店，請聯絡管理員。'); renderStoreFilters(); renderStaff(); renderHome(); loadPromos(); }
-function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); document.body.classList.remove('access-ready'); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('mtop').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage(pageFromHash()); } else { $('staffPage').hidden=true; $('accountsPage').hidden=true; $('loginsPage').hidden=true; window.LoginRecords?.reset(); $('homePage').hidden=true; $('couponPage').hidden=true; $('restaurantPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; document.title='管理平台'; } }
+function showLoggedIn(yes) { if(!yes) { window.PMSHost?.reset(); document.body.classList.remove('access-ready'); } $('login').hidden=yes; $('logout').hidden=!yes; $('sidebar').hidden=!yes; $('mtop').hidden=!yes; $('tabbar').hidden=!yes; document.body.classList.toggle('signed-in', yes); if (yes) { showAccount(); showPage(pageFromHash()); } else { $('staffPage').hidden=true; $('accountsPage').hidden=true; $('loginsPage').hidden=true; window.LoginRecords?.reset(); $('homePage').hidden=true; hideCatering(); $('couponPage').hidden=true; $('restaurantPage').hidden=true; $('add').hidden=true; $('pageCrumb').textContent=''; $('pageTitle').textContent='管理平台'; document.title='管理平台'; } }
 // 側欄底部顯示目前登入的帳號與權限。
 async function showAccount() {
   let name = '';

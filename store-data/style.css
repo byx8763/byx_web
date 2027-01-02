@@ -215,7 +215,7 @@ dialog.fview{width:min(1100px,calc(100% - 24px))}
 .side .nav-item .icon{width:18px;height:18px}
 .side .nav-item[aria-current=page]{font-weight:700}
 /* 字級放大：Master UI 預設偏小（以 16px 為基準），資料中心整體放大約 15% */
-:root{font-size:16px;--font-size-micro:.75rem;--font-size-label:.77rem;--font-size-caption:.81rem;--font-size-meta:.83rem;--font-size-secondary:.87rem;--font-size-control:.9rem;--font-size-body:.94rem;--font-size-title:1.03rem}
+:root,:host{font-size:16px;--font-size-micro:.75rem;--font-size-label:.77rem;--font-size-caption:.81rem;--font-size-meta:.83rem;--font-size-secondary:.87rem;--font-size-control:.9rem;--font-size-body:.94rem;--font-size-title:1.03rem}
 table.dt .table-cell,table.dt .table-heading{padding-inline:.65rem}
 
 /* 門市售完查詢 */
@@ -242,7 +242,7 @@ table.dt .table-cell,table.dt .table-heading{padding-inline:.65rem}
 .lab-card:hover{background:var(--color-surface-inset)}
 #labBody{display:flex;flex-direction:column;gap:16px;min-width:0}
 
-/* 外賣紀錄（測試專區） */
+/* 外賣紀錄（測試專區，管理平台也用這份樣式） */
 .ct,.ct-body,.ct-stack{display:flex;flex-direction:column;gap:16px;min-width:0}.ct .field .input,.ct .field .select,.ct-wide{width:100%}
 .ct textarea.input{height:auto;padding:8px 12px;font:inherit;font-size:var(--font-size-control);resize:vertical}
 .ct .card>.muted:last-child{margin-top:12px}.ct .sec-head+.ct-2,.ct h2+.ct-2,.ct-meal,.ct-half{margin-top:14px}
